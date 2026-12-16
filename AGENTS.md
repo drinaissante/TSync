@@ -66,6 +66,7 @@ Read `README.md` for setup and `DESIGN.md` for architecture, roles, and theme to
   5. Add a `loading.tsx` to each route (re-exporting a matching skeleton) so navigation shows the layout while the segment loads.
   6. When a page needs a client component whose initial value comes from the database, pass a server-rendered slot wrapped in `<Suspense>` instead of awaiting the query in the page.
 - **Commits** follow Conventional Commits: `feat(scope):`, `fix(scope):`, `refactor:`, `docs:`, `style:`, `chore:`. Keep one logical change per commit.
+- **Never push.** Always commit locally only. Do not run `git push`, and do not create or push tags, unless the user explicitly asks you to push in that same message. Let the user push.
 - **Versioning:** bump `version` in `package.json` and add a matching top entry to `CHANGELOG.md` for every release. The footer reads the version from `package.json`.
 
 ## Database changes

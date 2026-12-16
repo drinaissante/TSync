@@ -116,6 +116,12 @@ scripts/seed.mjs    Demo data
 - Public request submissions are rate-limited per network, so shared Wi-Fi can hit the limit together.
 - Google sign-in is not included.
 
+## Contributing
+
+- Commits follow Conventional Commits (`feat(scope):`, `fix(scope):`, `docs:`, `chore:`, ...), one logical change per commit.
+- Never push. Contributors and AI agents commit locally only; the repository owner pushes and tags releases.
+- Read [AGENTS.md](AGENTS.md) for conventions and verification steps before changing code.
+
 ## License
 
 PolyForm Noncommercial 1.0.0. See [LICENSE](LICENSE).
