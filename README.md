@@ -1,36 +1,120 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TSync
 
-## Getting Started
+A thesis consultation and channel workspace for advisers, co-advisers, consultants, and students.
 
-First, run the development server:
+- **Channels** per thesis group, with a pinned paper, version history, and view receipts.
+- **Invite links** that expire after 7 days and have a use limit.
+- **Public adviser requests** with CAPTCHA and rate limits.
+- **Scheduling:** weekly availability, an AI timetable scanner (Gemini), and consultation booking with notes.
+- **Dashboards** for advisers and a superadmin area for role management.
+
+Licensed under [PolyForm Noncommercial 1.0.0](LICENSE). Commercial use is not permitted.
+
+See [DESIGN.md](DESIGN.md) for architecture and roles, [AGENTS.md](AGENTS.md) for contributor conventions, and [CHANGELOG.md](CHANGELOG.md) for releases.
+
+## Stack
+
+Next.js (App Router) · TypeScript · Tailwind CSS v4 · Supabase (Postgres, Auth, Storage, RLS) · TanStack Query · react-icons · Gemini API · hCaptcha · Vercel.
+
+## Setup
+
+### 1. Install
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Environment variables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Copy `.env.example` to `.env.local` and fill in:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Where it's used | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Browser and server | Supabase → Project Settings → API |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser and server | Same page |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only (seed, cron) | Never expose or commit |
+| `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` | Browser | Public. Add your hostnames in hCaptcha |
+| `HCAPTCHA_SECRET_KEY` | Server (public request page) | Also set in Supabase Attack Protection for auth |
+| `GEMINI_API_KEY` | Server only | Timetable scanner |
+| `GEMINI_MODELS` | Server | Order to try, default `gemini-3.6-flash,gemini-3.5-flash,gemini-3.5-flash-lite` |
+| `CRON_SECRET` | Server | Protects the cleanup route. Vercel Cron sends it |
+| `NEXT_PUBLIC_SITE_URL` | Browser and server | Used in links |
 
-## Learn More
+### 3. Database
 
-To learn more about Next.js, take a look at the following resources:
+Run these files in the Supabase SQL Editor, **in this order**. Each file is safe to re-run.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. `supabase/01_core.sql`: tables, helpers, triggers, RLS (phases 1–4)
+2. `supabase/02_requests_dashboard.sql`: public requests, rate limits, dashboard
+3. `supabase/03_superadmin.sql`: superadmin protection and admin functions
+4. `supabase/04_storage_and_grants.sql`: storage buckets, storage policies, grants
+5. `supabase/05_paper_collaboration.sql`: member publishing, rollback rules, orphan check
+6. `supabase/06_booking.sql`: booking rules, notes, cancellation, host directory
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Then in **Authentication → Providers**, keep Email enabled with "Confirm email" on. Google is not used.
 
-## Deploy on Vercel
+In **Authentication → URL Configuration**, set the site URL and add `http://localhost:3000/auth/confirm` (and your production equivalent).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+In **Authentication → Attack Protection**, enable CAPTCHA with the hCaptcha secret key. Supabase checks the token on login, sign-up, and resend.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 4. Run
+
+```bash
+npm run dev        # http://localhost:3000
+npm run seed       # optional demo accounts (see below)
+npm run lint
+npm run build && npm start
+```
+
+### Demo accounts
+
+After `npm run seed`, sign in with these (password printed by the script, default `Demo-pass-2026`):
+
+| Role | Email |
+| --- | --- |
+| Adviser | `adviser@demo.tsync.test` |
+| Co-adviser | `co-adviser@demo.tsync.test` |
+| Consultant | `consultant@demo.tsync.test` |
+| Leader (student) | `leader@demo.tsync.test` |
+| Member (student) | `member@demo.tsync.test` |
+
+To make an account a superadmin, run in the SQL Editor:
+
+```sql
+update profiles set is_superadmin = true where email = 'you@example.com';
+```
+
+### Deploy (Vercel)
+
+1. Import the GitHub repo into Vercel.
+2. Add every variable from the table above to the project (Production and Preview).
+3. Deploy. `vercel.json` schedules the daily paper cleanup at 03:00 UTC.
+
+## Project layout
+
+```
+src/app/            Routes: (auth), (app) protected pages, request, invite, api/cron
+src/components/     UI components grouped by feature
+src/lib/            Supabase clients, nav, theme, AI, booking, validation helpers
+supabase/           Numbered SQL files, run in order
+scripts/seed.mjs    Demo data
+```
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build (type-checks) |
+| `npm run lint` | ESLint |
+| `npm run seed` | Demo accounts and sample data |
+
+## Known limits
+
+- Realtime updates aren't enabled, to stay within free-tier limits. Pages refresh on send or reload.
+- Public request submissions are rate-limited per network, so shared Wi-Fi can hit the limit together.
+- Google sign-in is not included.
+
+## License
+
+PolyForm Noncommercial 1.0.0. See [LICENSE](LICENSE).

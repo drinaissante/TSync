@@ -15,3 +15,74 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+# TSync: agent and contributor guide
+
+Read `README.md` for setup and `DESIGN.md` for architecture, roles, and theme tokens. This file covers how to change the code safely.
+
+## Project rules (non-negotiable)
+
+1. **Free-tier discipline.** Supabase Free, Vercel Hobby, and Gemini free tier.
+   - Fetch with TanStack Query and a `staleTime`. No `useEffect` fetch loops.
+   - Select only needed columns. Avoid polling and realtime subscriptions.
+   - Gemini is called only from an explicit user click, once per click. The model list is tried once each, in order.
+2. **Security lives in the database.** Every table has RLS. Server actions and the browser client call RPCs or RLS-protected tables. Never widen a policy to fix a UI bug.
+3. **Never expose secrets.** `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `HCAPTCHA_SECRET_KEY`, and `CRON_SECRET` stay server-only. Only `NEXT_PUBLIC_*` values may reach the browser.
+4. **Secrets are never committed.** `.env*` is git-ignored. Only `.env.example` is tracked, with empty values.
+5. **Icons come from `react-icons/lu`.** Do not reintroduce `lucide-react`.
+6. **Theme colors come from tokens.** Use `bg-surface`, `text-fg`, `text-muted`, `border-border`, `bg-accent`, and so on. Do not hard-code hex colors in components.
+7. **Mobile first.** Every screen must work at 360px wide with no horizontal scroll. The mobile dock holds three primary items plus More. Do not add a hamburger menu.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/app/(auth)/` | Login, signup, server actions for auth |
+| `src/app/(app)/` | Protected pages. The layout checks the session and renders the shell |
+| `src/app/request/` | Public adviser request page (CAPTCHA, rate limits) |
+| `src/app/invite/[token]/` | Invite landing. Redeems the link after sign-in or registration |
+| `src/app/api/cron/` | Scheduled routes. Require `CRON_SECRET` |
+| `src/components/` | Feature components. Client components start with `"use client"` |
+| `src/lib/supabase/` | `server.ts` (cookies, `getCurrentUser`), `client.ts` (singleton), `admin.ts` (service role) |
+| `src/lib/nav.ts` | Navigation per role. First three entries are the mobile dock |
+| `src/lib/ai/` | Gemini client with model fallback, timetable prompt and schema |
+| `src/lib/booking/` | Meeting-link validation, shared booking types, detail loader |
+| `supabase/` | Numbered SQL files. Run order is `01` → `06` |
+| `scripts/seed.mjs` | Demo data (`npm run seed`) |
+
+## Conventions
+
+- **Server actions** live beside their route (`actions.ts`). They validate input with `zod`, call Supabase, and return `{ ok, error }`. Do not throw for expected failures.
+- **Transitions:** inside `startTransition`, do not `return toast.error(...)`. Return nothing, so the callback type checks.
+- **Untyped Supabase results:** annotate loosely typed fields, such as `(x as unknown as { full_name: string })`, rather than widening types.
+- **Route protection:** add new protected paths to `PROTECTED` in `src/proxy.ts`. Pages under `(app)` are also gated by the layout.
+- **Dynamic pages:** pages that read cookies call `await connection()` first.
+- **Toasts** use Sonner. Empty states and skeletons (`.skeleton`) are required for every list.
+- **Commits** follow Conventional Commits: `feat(scope):`, `fix(scope):`, `refactor:`, `docs:`, `style:`, `chore:`. Keep one logical change per commit.
+- **Versioning:** bump `version` in `package.json` and add a matching top entry to `CHANGELOG.md` for every release. The footer reads the version from `package.json`.
+
+## Database changes
+
+1. Add a new numbered file in `supabase/` (for example `07_feature.sql`). Never edit an earlier file to change behavior that has already shipped.
+2. Make the file re-runnable: `create ... if not exists`, `create or replace`, `drop policy if exists` before `create policy`.
+3. Grant execute on new functions explicitly, and revoke from `public` first. Table grants must include `authenticated` (see `04_storage_and_grants.sql`).
+4. Document the file in `README.md` under the database run order.
+
+## Verifying a change
+
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+All three must pass before committing. For auth or database changes, also test with a real session in a browser. The type checker cannot see RLS or grant problems.
+
+## Known pitfalls
+
+- `permission denied for table` means a missing **table grant**, not an RLS problem. RLS problems return empty results silently.
+- Silent no-op updates: an update that matches no rows (for example blocked by RLS) returns no error. Select the row back when the result matters.
+- hCaptcha tokens are single-use. Forward them to Supabase; do not also verify them on the server.
+- Index and constraint expressions must be `IMMUTABLE`. Timestamp arithmetic with intervals is not. Store `ends_at` instead.
+- On Supabase, `pgcrypto` lives in the `extensions` schema. Qualify `extensions.digest(...)` and include `extensions` in a function's `search_path`.
+- Next.js: `middleware` is now `proxy.ts`. Cache Components are disabled in `next.config.ts`.

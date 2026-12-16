@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to TSync are listed here. The newest version is at the top.
+The top version must match `version` in `package.json`, since the app footer reads it from there.
+
+## [0.1.0]
+
+### Added
+- Email and password sign-up with required email confirmation. Sign-in stays locked until the address is confirmed.
+- Invite links for groups: reusable until they expire after 7 days, with a max-uses limit set by the inviter. Links can be revoked.
+- Four roles (adviser, co-adviser, consultant, advisee with leader or member sub-role), each with role-aware navigation.
+- Group channels with a pinned paper: PDF or DOCX uploads, or document links, with version history and view receipts.
+- Members publish paper versions and submit them for review. Turnaround time starts at submission.
+- Public adviser request page with CAPTCHA and rate limits. Advisers accept or reject, which creates the group and channel.
+- Consultants request to join a group with its code. Advisers decide in the request inbox.
+- Adviser dashboard: active groups, consultations this week, average turnaround, pending unreviewed papers, and an updated-papers queue. An accepting-requests switch controls visibility.
+- Availability editor (weekly windows and busy blocks, buffer, timezone) and an AI timetable scanner that uses Gemini. Scans run only on click.
+- Consultation booking: face-to-face (room) or online (pasted Google Meet or Teams link, or an opt-in auto-generated join code). Notes thread on each consultation.
+- Superadmin area for listing users and changing roles.
+- Light, Dark, Pink, and Green themes, plus a mobile bottom dock with a "More" sheet.
+- Profile, invite management, changelog, and thesis guide pages.
+- Demo seed script (`npm run seed`) with one account per role.
+
+### Security
+- Row-level security on every table. Role changes and superadmin status are protected by a database trigger.
+- Supabase Auth verifies CAPTCHA tokens on login, sign-up, and resend.
+- Paper uploads roll back if saving the version fails, and a daily job removes orphaned files.
