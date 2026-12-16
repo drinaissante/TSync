@@ -8,4 +8,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   advisee: "Advisee",
 };
 
-export const APP_VERSION = "0.1.0";
+import pkg from "../../package.json";
+
+/** package.json is the single source of truth. CHANGELOG.md must have a matching top entry. */
+export const APP_VERSION: string = pkg.version;

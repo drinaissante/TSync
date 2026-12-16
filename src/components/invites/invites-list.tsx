@@ -1,0 +1,104 @@
+"use client";
+
+import { memo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { LuClipboardList as ClipboardList, LuLoaderCircle as Loader2 } from "react-icons/lu";
+import { createClient } from "@/lib/supabase/client";
+import { ROLE_LABEL, type Role } from "@/lib/types";
+
+export type InviteRow = {
+  id: string;
+  targetRole: Role;
+  targetSubRole: "leader" | "member" | null;
+  maxUses: number;
+  useCount: number;
+  expiresAt: string;
+  revokedAt: string | null;
+  createdAt: string;
+  groupName: string;
+};
+
+export function InvitesList({ invites }: { invites: InviteRow[] }) {
+  if (invites.length === 0) {
+    return (
+      <div className="grid place-items-center gap-2 rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted">
+        <ClipboardList className="size-8" />
+        <p>No invite links yet. Create one from a group channel.</p>
+      </div>
+    );
+  }
+  return (
+    <ul className="grid gap-3">
+      {invites.map((i) => (
+        <InviteCard key={i.id} invite={i} />
+      ))}
+    </ul>
+  );
+}
+
+const InviteCard = memo(function InviteCard({ invite: i }: { invite: InviteRow }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+
+  const [now] = useState(() => Date.now());
+  const expired = new Date(i.expiresAt).getTime() <= now;
+  const exhausted = i.useCount >= i.maxUses;
+  const status = i.revokedAt ? "Revoked" : expired ? "Expired" : exhausted ? "Limit reached" : "Active";
+  const active = status === "Active";
+  const roleLabel =
+    i.targetRole === "advisee"
+      ? i.targetSubRole === "leader"
+        ? "Student leader"
+        : "Student member"
+      : ROLE_LABEL[i.targetRole];
+
+  function revoke() {
+    if (!window.confirm("Revoke this link? Anyone with it will no longer be able to join.")) return;
+    startTransition(async () => {
+      const { data, error } = await createClient()
+        .from("invite_links")
+        .update({ revoked_at: new Date().toISOString() })
+        .eq("id", i.id)
+        .select("id");
+      if (error || !data?.length) {
+        toast.error(error?.message ? `Could not revoke: ${error.message}` : "Could not revoke this link.");
+        return;
+      }
+      toast.success("Invite revoked.");
+      router.refresh();
+    });
+  }
+
+  return (
+    <li className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="truncate font-medium">
+          {i.groupName} · {roleLabel}
+        </p>
+        <p className="text-xs text-muted">
+          Used {i.useCount} of {i.maxUses} · {expired ? "expired" : "expires"}{" "}
+          {new Date(i.expiresAt).toLocaleDateString()} · created {new Date(i.createdAt).toLocaleDateString()}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <span
+          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+            active ? "bg-success/15 text-success" : "bg-surface-2 text-muted"
+          }`}
+        >
+          {status}
+        </span>
+        {active && (
+          <button
+            onClick={revoke}
+            disabled={pending}
+            className="inline-flex h-8 items-center gap-2 rounded-lg border border-danger/40 px-3 text-xs font-medium text-danger disabled:opacity-60"
+          >
+            {pending && <Loader2 className="size-3 animate-spin" />} Revoke
+          </button>
+        )}
+      </div>
+    </li>
+  );
+});

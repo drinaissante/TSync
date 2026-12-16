@@ -1,8 +1,8 @@
-import type { LucideIcon } from "lucide-react";
-import { BookOpen, CalendarClock, CalendarDays, ClipboardList, Home, Inbox, ScrollText, ShieldCheck, User, Users } from "lucide-react";
+import type { IconType } from "react-icons";
+import { LuBookOpen as BookOpen, LuCalendarClock as CalendarClock, LuCalendarDays as CalendarDays, LuClipboardList as ClipboardList, LuHouse as Home, LuInbox as Inbox, LuScrollText as ScrollText, LuShieldCheck as ShieldCheck, LuUser as User, LuUsers as Users } from "react-icons/lu";
 import type { Role } from "@/lib/types";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon };
+export type NavItem = { href: string; label: string; icon: IconType };
 
 const ITEMS = {
   dashboard: { href: "/dashboard", label: "Dashboard", icon: Home },
@@ -22,7 +22,7 @@ const ITEMS = {
  * everything after them is listed under the "More" sheet. Superadmins get Admin last.
  */
 export function navForRole(role: Role, isSuperadmin = false): NavItem[] {
-  const items = roleItems(role);
+  const items = [...roleItems(role), ITEMS.guide];
   return isSuperadmin ? [...items, ITEMS.admin] : items;
 }
 
