@@ -2,8 +2,9 @@
 
 import { useActionState, useEffect } from "react";
 import { toast } from "sonner";
-import { Loader2, Mail, MailCheck } from "lucide-react";
+import { LuLoaderCircle as Loader2, LuMail as Mail, LuMailCheck as MailCheck } from "react-icons/lu";
 import { signInAction, signUpAction, resendConfirmationAction, type AuthState } from "@/app/(auth)/actions";
+import { HcaptchaField } from "@/components/captcha/hcaptcha-field";
 
 const INITIAL: AuthState = { status: "idle" };
 
@@ -15,15 +16,11 @@ const ROLE_OPTIONS = [
 ] as const;
 
 export function AuthForms({ mode, next, inviteRole }: { mode: "login" | "signup"; next: string; inviteRole?: string }) {
-  return (
-    <div className="grid gap-6">
-      {mode === "login" ? <LoginForm next={next} /> : <SignupForm next={next} inviteRole={inviteRole} />}
-    </div>
-  );
+  return mode === "login" ? <LoginForm next={next} /> : <SignupForm next={next} inviteRole={inviteRole} />;
 }
 
-function Field({ label, name, type = "text", autoComplete, required = true }: {
-  label: string; name: string; type?: string; autoComplete?: string; required?: boolean;
+function Field({ label, name, type = "text", autoComplete }: {
+  label: string; name: string; type?: string; autoComplete?: string;
 }) {
   return (
     <label className="grid gap-1.5 text-sm">
@@ -32,7 +29,7 @@ function Field({ label, name, type = "text", autoComplete, required = true }: {
         name={name}
         type={type}
         autoComplete={autoComplete}
-        required={required}
+        required
         className="h-11 rounded-lg border border-border bg-surface px-3 outline-none focus:ring-2 focus:ring-ring"
       />
     </label>
@@ -56,16 +53,8 @@ function LoginForm({ next }: { next: string }) {
         <input type="hidden" name="next" value={next} />
         <Field label="Email" name="email" type="email" autoComplete="email" />
         <Field label="Password" name="password" type="password" autoComplete="current-password" />
+        <HcaptchaField resetSignal={state} />
         <ErrorLine state={state} />
-        {state.status === "unconfirmed" && (
-          <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-            <p className="font-medium">Confirm your email first</p>
-            <p className="text-muted mt-1">
-              We sent a confirmation link to {state.email}. You can sign in after clicking it.
-            </p>
-            <ResendForm email={state.email ?? ""} />
-          </div>
-        )}
         <button
           disabled={pending}
           className="h-11 rounded-lg bg-accent text-accent-fg font-medium disabled:opacity-60 inline-flex items-center justify-center gap-2"
@@ -73,6 +62,16 @@ function LoginForm({ next }: { next: string }) {
           {pending && <Loader2 className="size-4 animate-spin" />} Sign in
         </button>
       </form>
+
+      {state.status === "unconfirmed" && (
+        <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+          <p className="font-medium">Confirm your email first</p>
+          <p className="text-muted mt-1">
+            We sent a confirmation link to {state.email}. You can sign in after clicking it.
+          </p>
+          <ResendForm email={state.email ?? ""} />
+        </div>
+      )}
     </div>
   );
 }
@@ -83,9 +82,10 @@ function ResendForm({ email }: { email: string }) {
     if (state.status === "check_email") toast.success("Confirmation email sent again.");
   }, [state.status]);
   return (
-    <form action={action} className="mt-2">
+    <form action={action} className="mt-2 grid gap-2">
       <input type="hidden" name="email" value={email} />
-      <button disabled={pending} className="text-accent underline underline-offset-2 text-sm disabled:opacity-60">
+      {state.status === "error" && <p className="text-xs text-danger">{state.message}</p>}
+      <button disabled={pending} className="w-fit text-accent underline underline-offset-2 text-sm disabled:opacity-60">
         {pending ? "Sending…" : "Resend confirmation email"}
       </button>
     </form>
@@ -137,6 +137,7 @@ function SignupForm({ next, inviteRole }: { next: string; inviteRole?: string })
         <Mail className="size-4 shrink-0" />
         You will receive an email to confirm your address. Sign-in stays locked until you confirm.
       </p>
+      <HcaptchaField resetSignal={state} />
       <ErrorLine state={state} />
       <button
         disabled={pending}

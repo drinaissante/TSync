@@ -15,6 +15,15 @@ export type AuthState = {
 const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address.");
 const passwordSchema = z.string().min(8, "Use at least 8 characters.").max(72);
 
+/**
+ * Supabase Auth verifies the hCaptcha token (Attack Protection). Tokens are single-use,
+ * so the app forwards it and does not verify it itself.
+ */
+function captchaFrom(formData: FormData): { token: string } | { error: string } {
+  const token = formData.get("h-captcha-response")?.toString() ?? "";
+  return token ? { token } : { error: "Complete the CAPTCHA first." };
+}
+
 async function origin() {
   const h = await headers();
   const proto = h.get("x-forwarded-proto") ?? "http";
@@ -22,6 +31,9 @@ async function origin() {
 }
 
 export async function signUpAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const captcha = captchaFrom(formData);
+  if ("error" in captcha) return { status: "error", message: captcha.error };
+
   const parsed = z
     .object({
       fullName: z.string().trim().min(1, "Enter your name.").max(120),
@@ -47,24 +59,38 @@ export async function signUpAction(_prev: AuthState, formData: FormData): Promis
     options: {
       data: { full_name: parsed.data.fullName, role: parsed.data.role },
       emailRedirectTo: `${await origin()}/auth/confirm?next=${encodeURIComponent(next)}`,
+      captchaToken: captcha.token,
     },
   });
-  if (error) return { status: "error", message: error.message };
+  if (error) {
+    if (/captcha/i.test(error.message)) return { status: "error", message: "CAPTCHA could not be verified. Please try again." };
+    return { status: "error", message: error.message };
+  }
 
   return { status: "check_email", email: parsed.data.email };
 }
 
 export async function signInAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const captcha = captchaFrom(formData);
+  if ("error" in captcha) return { status: "error", message: captcha.error };
+
   const email = emailSchema.safeParse(formData.get("email"));
   const password = z.string().min(1, "Enter your password.").safeParse(formData.get("password"));
   if (!email.success) return { status: "error", message: email.error.issues[0].message };
   if (!password.success) return { status: "error", message: password.error.issues[0].message };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: email.data, password: password.data });
+  const { error } = await supabase.auth.signInWithPassword({
+    email: email.data,
+    password: password.data,
+    options: { captchaToken: captcha.token },
+  });
   if (error) {
     if (/not confirmed/i.test(error.message)) {
       return { status: "unconfirmed", email: email.data, message: "Confirm your email before signing in." };
+    }
+    if (/captcha/i.test(error.message)) {
+      return { status: "error", message: "CAPTCHA could not be verified. Please try again." };
     }
     return { status: "error", message: "Email or password is incorrect." };
   }
@@ -75,12 +101,14 @@ export async function signInAction(_prev: AuthState, formData: FormData): Promis
 export async function resendConfirmationAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const email = emailSchema.safeParse(formData.get("email"));
   if (!email.success) return { status: "error", message: email.error.issues[0].message };
+
   const supabase = await createClient();
-  await supabase.auth.resend({
+  const { error } = await supabase.auth.resend({
     type: "signup",
     email: email.data,
     options: { emailRedirectTo: `${await origin()}/auth/confirm` },
   });
+  if (error) return { status: "error", message: "Could not resend the confirmation email. Try again in a minute." };
   return { status: "check_email", email: email.data };
 }
 

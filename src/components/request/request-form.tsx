@@ -1,45 +1,19 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import Script from "next/script";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, Ban } from "lucide-react";
+import { LuCircleCheck as CheckCircle2, LuLoaderCircle as Loader2, LuBan as Ban } from "react-icons/lu";
 import { submitAdviserRequestAction } from "@/app/request/actions";
+import { HcaptchaField } from "@/components/captcha/hcaptcha-field";
 
 export type FacultyOption = { id: string; name: string; accepting: boolean };
-
-declare global {
-  interface Window {
-    hcaptcha?: {
-      render: (
-        el: HTMLElement,
-        opts: { sitekey: string; callback: (token: string) => void; "expired-callback": () => void; "error-callback": () => void },
-      ) => string;
-      reset: (widgetId?: string) => void;
-    };
-  }
-}
-
-const SITE_KEY = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY ?? "";
 
 export function RequestForm({ faculty }: { faculty: FacultyOption[] }) {
   const [selected, setSelected] = useState<string>("");
   const [token, setToken] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [done, setDone] = useState(false);
   const [pending, startTransition] = useTransition();
-  const widgetRef = useRef<HTMLDivElement>(null);
-  const widgetId = useRef<string | null>(null);
-  const formRef = useRef<HTMLFormElement>(null);
-
-  function renderWidget() {
-    if (!widgetRef.current || !window.hcaptcha || !SITE_KEY || widgetId.current) return;
-    widgetId.current = window.hcaptcha.render(widgetRef.current, {
-      sitekey: SITE_KEY,
-      callback: (t) => setToken(t),
-      "expired-callback": () => setToken(""),
-      "error-callback": () => setToken(""),
-    });
-  }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -64,8 +38,7 @@ export function RequestForm({ faculty }: { faculty: FacultyOption[] }) {
         toast.success("Request sent. The adviser will review it.");
       } else {
         toast.error(res.error);
-        if (widgetId.current) window.hcaptcha?.reset(widgetId.current);
-        setToken("");
+        setAttempt((n) => n + 1);
       }
     });
   }
@@ -85,7 +58,7 @@ export function RequestForm({ faculty }: { faculty: FacultyOption[] }) {
   const available = faculty.filter((f) => f.accepting).length;
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} className="grid gap-6">
+    <form onSubmit={onSubmit} className="grid gap-6">
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm font-medium">
           Choose an adviser <span className="font-normal text-muted">({available} accepting)</span>
@@ -144,14 +117,7 @@ export function RequestForm({ faculty }: { faculty: FacultyOption[] }) {
       </label>
 
       <div className="grid gap-2">
-        {SITE_KEY ? (
-          <>
-            <Script src="https://js.hcaptcha.com/1/api.js?render=explicit" strategy="afterInteractive" onReady={renderWidget} />
-            <div ref={widgetRef} />
-          </>
-        ) : (
-          <p className="text-sm text-danger">CAPTCHA is not configured. Set NEXT_PUBLIC_HCAPTCHA_SITE_KEY.</p>
-        )}
+        <HcaptchaField onToken={setToken} resetSignal={attempt} />
       </div>
 
       <button
