@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Users, CalendarPlus } from "lucide-react";
+import { LuUsers as Users, LuCalendarPlus as CalendarPlus } from "react-icons/lu";
 import Link from "next/link";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { PinnedPaper, type PaperVersion, type ViewReceipt } from "@/components/channel/pinned-paper";

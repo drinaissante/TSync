@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, MessagesSquare, FileText, CalendarClock, ShieldCheck } from "lucide-react";
+import { LuArrowRight as ArrowRight, LuMessagesSquare as MessagesSquare, LuFileText as FileText, LuCalendarClock as CalendarClock, LuShieldCheck as ShieldCheck } from "react-icons/lu";
 import { AppFooter } from "@/components/app-shell";
 
 const FEATURES = [

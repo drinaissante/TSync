@@ -31,6 +31,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const stored = document.documentElement.getAttribute("data-theme") as ThemeId | null;
+    // The pre-hydration script sets data-theme; this syncs React state with it once on mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (stored) setThemeState(stored);
   }, []);
 

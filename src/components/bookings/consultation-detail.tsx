@@ -4,7 +4,7 @@ import Link from "next/link";
 import { memo, useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, CalendarClock, Loader2, MapPin, MessageSquare, Send, Video } from "lucide-react";
+import { LuArrowLeft as ArrowLeft, LuCalendarClock as CalendarClock, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuMessageSquare as MessageSquare, LuSend as Send, LuVideo as Video } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { addConsultationNoteAction, cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import type { ConsultationItem } from "@/lib/booking/types";
@@ -22,7 +22,8 @@ type Props = {
 export function ConsultationDetail({ item, viewerId, initialNotes, isInternalPage }: Props) {
   const [cancelled, setCancelled] = useState(item.status === "cancelled");
   const [cancelling, setCancelling] = useState(false);
-  const isUpcoming = new Date(item.startsAt).getTime() > Date.now();
+  const [now] = useState(() => Date.now());
+  const isUpcoming = new Date(item.startsAt).getTime() > now;
   const canCancel = !cancelled && isUpcoming;
 
   async function cancel() {
@@ -89,7 +90,7 @@ export function ConsultationDetail({ item, viewerId, initialNotes, isInternalPag
 
         {isInternalPage && (
           <p className="rounded-lg bg-surface-2 p-3 text-xs text-muted">
-            Internal join page. Visible only to the requester, the host, and your group's staff.
+            Internal join page. Visible only to the requester, the host, and your group&apos;s staff.
           </p>
         )}
 

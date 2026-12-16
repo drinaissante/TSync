@@ -3,7 +3,7 @@
 import { memo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ExternalLink, FileText, Link2, Loader2, Pin, Upload, Eye, EyeOff, History } from "lucide-react";
+import { LuExternalLink as ExternalLink, LuFileText as FileText, LuLink2 as Link2, LuLoaderCircle as Loader2, LuPin as Pin, LuUpload as Upload, LuEye as Eye, LuEyeOff as EyeOff, LuHistory as History } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { addPaperVersionAction } from "@/app/(app)/groups/[id]/actions";
 import { PAPER_TYPES, validatePaperFile, validatePaperLink } from "@/lib/validation/paper";

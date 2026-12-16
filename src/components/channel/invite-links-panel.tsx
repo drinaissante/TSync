@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, Copy, Link2, Loader2 } from "lucide-react";
+import { LuCheck as Check, LuCopy as Copy, LuLink2 as Link2, LuLoaderCircle as Loader2 } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 
 type TargetOption = { value: string; label: string; role: "adviser" | "co_adviser" | "consultant" | "advisee"; subRole?: "leader" | "member" };

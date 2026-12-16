@@ -4,7 +4,7 @@ import Link from "next/link";
 import { memo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Inbox, Loader2, X } from "lucide-react";
+import { LuCheck as Check, LuInbox as Inbox, LuLoaderCircle as Loader2, LuX as X } from "react-icons/lu";
 import { decideRequestAction, requestGroupByCodeAction } from "@/app/(app)/requests/actions";
 
 export type InboxRequest = {
@@ -146,7 +146,7 @@ function ConsultantCodeForm() {
     <form onSubmit={submit} className="grid gap-3 rounded-xl border border-border bg-surface p-4">
       <div>
         <h2 className="text-sm font-semibold">Request to consult for a group</h2>
-        <p className="text-xs text-muted">Ask the group's adviser for its consultant code, then enter it here.</p>
+        <p className="text-xs text-muted">Ask the group&apos;s adviser for its consultant code, then enter it here.</p>
       </div>
       <input
         value={code}

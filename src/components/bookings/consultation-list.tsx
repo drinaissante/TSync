@@ -4,14 +4,14 @@ import Link from "next/link";
 import { memo, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarDays, Loader2, MapPin, Video } from "lucide-react";
+import { LuCalendarDays as CalendarDays, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuVideo as Video } from "react-icons/lu";
 import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import type { ConsultationItem } from "@/lib/booking/types";
 import { formatWhen } from "@/lib/booking/format";
 
 export function ConsultationList({ items, viewerId }: { items: ConsultationItem[]; viewerId: string }) {
+  const [now] = useState(() => Date.now());
   const { upcoming, past } = useMemo(() => {
-    const now = Date.now();
     const up: ConsultationItem[] = [];
     const pa: ConsultationItem[] = [];
     for (const i of items) {
@@ -21,7 +21,7 @@ export function ConsultationList({ items, viewerId }: { items: ConsultationItem[
     }
     up.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
     return { upcoming: up, past: pa };
-  }, [items]);
+  }, [items, now]);
 
   if (items.length === 0) {
     return (
@@ -64,8 +64,9 @@ const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; view
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [cancelled, setCancelled] = useState(item.status === "cancelled");
+  const [now] = useState(() => Date.now());
   const isHost = item.hostId === viewerId;
-  const canCancel = !cancelled && new Date(item.startsAt).getTime() > Date.now();
+  const canCancel = !cancelled && new Date(item.startsAt).getTime() > now;
 
   function cancel() {
     if (!window.confirm("Cancel this consultation? The slot will be released.")) return;

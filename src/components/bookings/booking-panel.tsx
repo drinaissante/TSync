@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarClock, Loader2, ShieldAlert } from "lucide-react";
+import { LuCalendarClock as CalendarClock, LuLoaderCircle as Loader2, LuShieldAlert as ShieldAlert } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { bookConsultationAction } from "@/app/(app)/bookings/actions";
 import type { GroupOption } from "@/lib/booking/types";

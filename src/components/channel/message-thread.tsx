@@ -3,7 +3,7 @@
 import { memo, useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, MessageSquare, Send } from "lucide-react";
+import { LuLoaderCircle as Loader2, LuMessageSquare as MessageSquare, LuSend as Send } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { postMessageAction } from "@/app/(app)/groups/[id]/actions";
 

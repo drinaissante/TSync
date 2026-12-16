@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { MoreVertical, X, LogOut, Palette } from "lucide-react";
+import { LuEllipsisVertical as MoreVertical, LuX as X, LuLogOut as LogOut, LuPalette as Palette } from "react-icons/lu";
 import { navForRole, type NavItem } from "@/lib/nav";
 import { ROLE_LABEL, APP_VERSION, type Role } from "@/lib/types";
 import { THEMES } from "@/lib/theme";
@@ -104,10 +104,14 @@ function DesktopLink({ item }: { item: NavItem }) {
 function MobileDock({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [shownPath, setShownPath] = useState(pathname);
   const primary = items.slice(0, PRIMARY_SLOTS);
   const overflow = items.slice(PRIMARY_SLOTS);
 
-  useEffect(() => setMoreOpen(false), [pathname]);
+  if (shownPath !== pathname) {
+    setShownPath(pathname);
+    setMoreOpen(false);
+  }
 
   useEffect(() => {
     if (!moreOpen) return;

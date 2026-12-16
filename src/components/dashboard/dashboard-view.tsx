@@ -4,7 +4,7 @@ import Link from "next/link";
 import { memo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Activity, CalendarDays, Clock, Eye, EyeOff, FolderOpen, Users } from "lucide-react";
+import { LuActivity as Activity, LuCalendarDays as CalendarDays, LuClock as Clock, LuEye as Eye, LuEyeOff as EyeOff, LuFolderOpen as FolderOpen, LuUsers as Users } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 
 type QueueItem = {
@@ -171,11 +171,22 @@ function AcceptingToggle({ initial }: { initial: boolean }) {
     setBusy(true);
     const supabase = createClient();
     const { data: userRes } = await supabase.auth.getUser();
-    const { error } = userRes.user
-      ? await supabase.from("profiles").update({ accepting_requests: next }).eq("id", userRes.user.id)
-      : { error: new Error("Sign in again.") };
+    if (!userRes.user) {
+      setBusy(false);
+      toast.error("Sign in again to change availability.");
+      return;
+    }
+    // Returning the row confirms the update applied. Row-level security can block it silently otherwise.
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ accepting_requests: next })
+      .eq("id", userRes.user.id)
+      .select("accepting_requests");
     setBusy(false);
-    if (error) return toast.error("Could not update availability.");
+    if (error || !data?.length) {
+      toast.error(error?.message ? `Could not update availability: ${error.message}` : "Could not update availability.");
+      return;
+    }
     setOn(next);
     toast.success(next ? "You are now accepting requests." : "Requests are paused. You appear greyed out on the request page.");
   }

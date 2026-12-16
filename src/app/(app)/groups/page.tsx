@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ChevronRight, MessagesSquare } from "lucide-react";
+import { LuChevronRight as ChevronRight, LuMessagesSquare as MessagesSquare } from "react-icons/lu";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
 export const metadata = { title: "Channels" };

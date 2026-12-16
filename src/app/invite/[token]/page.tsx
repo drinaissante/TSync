@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AlertTriangle } from "lucide-react";
+import { LuTriangleAlert as AlertTriangle } from "react-icons/lu";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { AuthForms } from "@/components/auth-forms";
 import { AuthShell } from "@/components/auth-shell";

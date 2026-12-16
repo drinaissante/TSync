@@ -3,7 +3,7 @@
 import { memo, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Search } from "lucide-react";
+import { LuLoaderCircle as Loader2, LuSearch as Search } from "react-icons/lu";
 import { setUserRoleAction } from "@/app/(app)/admin/actions";
 import { ROLE_LABEL, type Role } from "@/lib/types";
 
