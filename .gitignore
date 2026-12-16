@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# graphify backups (dated snapshots created before each rebuild)
+graphify-out/20*/
