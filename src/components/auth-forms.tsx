@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { LuLoaderCircle as Loader2, LuMail as Mail, LuMailCheck as MailCheck } from "react-icons/lu";
 import { signInAction, signUpAction, resendConfirmationAction, type AuthState } from "@/app/(auth)/actions";
@@ -47,16 +47,17 @@ function ErrorLine({ state }: { state: AuthState }) {
 
 function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(signInAction, INITIAL);
+  const [token, setToken] = useState("");
   return (
     <div className="grid gap-4">
       <form action={action} className="grid gap-4">
         <input type="hidden" name="next" value={next} />
         <Field label="Email" name="email" type="email" autoComplete="email" />
         <Field label="Password" name="password" type="password" autoComplete="current-password" />
-        <HcaptchaField resetSignal={state} />
+        <HcaptchaField resetSignal={state} onToken={setToken} />
         <ErrorLine state={state} />
         <button
-          disabled={pending}
+          disabled={pending || !token}
           className="h-11 rounded-lg bg-accent text-accent-fg font-medium disabled:opacity-60 inline-flex items-center justify-center gap-2"
         >
           {pending && <Loader2 className="size-4 animate-spin" />} Sign in
@@ -94,6 +95,7 @@ function ResendForm({ email }: { email: string }) {
 
 function SignupForm({ next, inviteRole }: { next: string; inviteRole?: string }) {
   const [state, action, pending] = useActionState(signUpAction, INITIAL);
+  const [token, setToken] = useState("");
 
   if (state.status === "check_email") {
     return (
@@ -137,10 +139,10 @@ function SignupForm({ next, inviteRole }: { next: string; inviteRole?: string })
         <Mail className="size-4 shrink-0" />
         You will receive an email to confirm your address. Sign-in stays locked until you confirm.
       </p>
-      <HcaptchaField resetSignal={state} />
+      <HcaptchaField resetSignal={state} onToken={setToken} />
       <ErrorLine state={state} />
       <button
-        disabled={pending}
+        disabled={pending || !token}
         className="h-11 rounded-lg bg-accent text-accent-fg font-medium disabled:opacity-60 inline-flex items-center justify-center gap-2"
       >
         {pending && <Loader2 className="size-4 animate-spin" />} Create account

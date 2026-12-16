@@ -3,6 +3,12 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.6]
+
+### Fixed
+- Misleading "Email or password is incorrect" on sign-in: auth errors are now mapped by Supabase error code (invalid credentials, email not confirmed, CAPTCHA failed, rate limit) and unknown errors show a neutral message. Development logs the real `[auth-error]` code, status, and message.
+- CAPTCHA retries: the widget no longer resets itself on first mount, sign-in and sign-up require a fresh token after a failed attempt, and the submit button stays disabled until that token arrives.
+
 ## [0.1.5]
 
 ### Fixed

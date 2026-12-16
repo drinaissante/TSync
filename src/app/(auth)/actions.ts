@@ -30,6 +30,28 @@ async function origin() {
   return `${proto}://${h.get("host")}`;
 }
 
+type AuthErr = { code?: string; status?: number; message: string };
+
+function logAuthError(step: string, error: AuthErr) {
+  if (process.env.NODE_ENV !== "production") {
+    console.error(`[auth-error] ${step}`, { code: error.code, status: error.status, message: error.message });
+  }
+}
+
+function mapCaptchaError(error: AuthErr): string | null {
+  if (error.code === "captcha_failed" || /captcha/i.test(error.message)) {
+    return "CAPTCHA could not be verified. Please complete it again.";
+  }
+  return null;
+}
+
+function mapRateLimitError(error: AuthErr): string | null {
+  if (error.code === "over_request_rate_limit" || error.status === 429 || /rate limit/i.test(error.message)) {
+    return "Too many attempts. Wait a minute and try again.";
+  }
+  return null;
+}
+
 export async function signUpAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const captcha = captchaFrom(formData);
   if ("error" in captcha) return { status: "error", message: captcha.error };
@@ -63,8 +85,10 @@ export async function signUpAction(_prev: AuthState, formData: FormData): Promis
     },
   });
   if (error) {
-    if (/captcha/i.test(error.message)) return { status: "error", message: "CAPTCHA could not be verified. Please try again." };
-    return { status: "error", message: error.message };
+    logAuthError("signUp", error);
+    const message = mapCaptchaError(error) ?? mapRateLimitError(error);
+    if (message) return { status: "error", message };
+    return { status: "error", message: error.message || "Sign up failed. Please try again." };
   }
 
   return { status: "check_email", email: parsed.data.email };
@@ -86,13 +110,16 @@ export async function signInAction(_prev: AuthState, formData: FormData): Promis
     options: { captchaToken: captcha.token },
   });
   if (error) {
-    if (/not confirmed/i.test(error.message)) {
+    logAuthError("signIn", error);
+    if (error.code === "email_not_confirmed" || /not confirmed/i.test(error.message)) {
       return { status: "unconfirmed", email: email.data, message: "Confirm your email before signing in." };
     }
-    if (/captcha/i.test(error.message)) {
-      return { status: "error", message: "CAPTCHA could not be verified. Please try again." };
+    const message = mapCaptchaError(error) ?? mapRateLimitError(error);
+    if (message) return { status: "error", message };
+    if (error.code === "invalid_credentials" || /invalid login credentials/i.test(error.message)) {
+      return { status: "error", message: "Email or password is incorrect." };
     }
-    return { status: "error", message: "Email or password is incorrect." };
+    return { status: "error", message: "Sign in failed. Please try again." };
   }
 
   redirect(safeNext(formData.get("next")?.toString()));

@@ -58,10 +58,16 @@ export function HcaptchaField({ resetSignal, onToken }: { resetSignal?: unknown;
     };
   }, []);
 
+  const firstReset = useRef(true);
   useEffect(() => {
+    // The reset signal changes on mount too; only reset after an actual attempt.
+    if (firstReset.current) {
+      firstReset.current = false;
+      return;
+    }
     if (widgetId.current) {
-      api()?.reset(widgetId.current);
       onTokenRef.current?.("");
+      api()?.reset(widgetId.current);
     }
   }, [resetSignal]);
 
