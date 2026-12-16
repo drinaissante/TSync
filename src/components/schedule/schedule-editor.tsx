@@ -3,9 +3,10 @@
 import { memo, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarClock, Clock, Loader2, Plus, Trash2, Video, MapPin } from "lucide-react";
+import { LuCalendarClock as CalendarClock, LuClock as Clock, LuLoaderCircle as Loader2, LuPlus as Plus, LuTrash2 as Trash2, LuVideo as Video, LuMapPin as MapPin } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
+import { TimetableScanner } from "@/components/schedule/timetable-scanner";
 
 export type AvailabilityRow = {
   id: string;
@@ -55,6 +56,7 @@ export function ScheduleEditor({
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="grid min-w-0 gap-6">
         <SettingsCard userId={userId} initialTimezone={initialTimezone} initialBuffer={initialBuffer} />
+        <TimetableScanner userId={userId} />
         <AvailabilityCard userId={userId} rows={availability} />
       </div>
       <aside className="min-w-0">
@@ -72,7 +74,7 @@ const SettingsCard = memo(function SettingsCard({ userId, initialTimezone, initi
   const [tz, setTz] = useState(initialTimezone);
   const [buffer, setBuffer] = useState(initialBuffer);
   const [saving, startTransition] = useTransition();
-  const zones = useMemo(timezones, []);
+  const zones = useMemo(() => timezones(), []);
 
   function save() {
     startTransition(async () => {
