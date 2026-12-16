@@ -58,6 +58,13 @@ Read `README.md` for setup and `DESIGN.md` for architecture, roles, and theme to
 - **Route protection:** add new protected paths to `PROTECTED` in `src/proxy.ts`. Pages under `(app)` are also gated by the layout.
 - **Dynamic pages:** pages that read cookies call `await connection()` first.
 - **Toasts** use Sonner. Empty states and skeletons (`.skeleton`) are required for every list.
+- **Streaming and skeletons.** Server pages render synchronously and stream data regions:
+  1. Await only what a heading, title, or action needs. Never `await` every query before returning JSX.
+  2. Wrap each data region in its own `<Suspense>` with a skeleton sized to match the content it replaces (`src/components/ui/skeletons.tsx` is the shared set). Move the query into a small async server component inside the boundary.
+  3. Put skeletons only where data will appear. Static text, labels, and buttons that don't depend on a query must render immediately without one.
+  4. Client components that fetch with TanStack Query keep their own loading skeleton, keyed on `!data`. They hydrate with the skeleton and fill in on the client.
+  5. Add a `loading.tsx` to each route (re-exporting a matching skeleton) so navigation shows the layout while the segment loads.
+  6. When a page needs a client component whose initial value comes from the database, pass a server-rendered slot wrapped in `<Suspense>` instead of awaiting the query in the page.
 - **Commits** follow Conventional Commits: `feat(scope):`, `fix(scope):`, `refactor:`, `docs:`, `style:`, `chore:`. Keep one logical change per commit.
 - **Versioning:** bump `version` in `package.json` and add a matching top entry to `CHANGELOG.md` for every release. The footer reads the version from `package.json`.
 

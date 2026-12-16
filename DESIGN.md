@@ -84,6 +84,18 @@ Themes are defined as CSS custom properties in `src/app/globals.css`:
 
 To add a theme: add a `[data-theme="name"]` block in `globals.css`, then add its id and label to `THEMES` in `src/lib/theme.ts`.
 
+## Streaming and loading states
+
+Pages and navigation feel instant because every route returns its static frame first and streams the data-dependent parts afterward.
+
+- **Page shell first.** A server page awaits only the minimum needed for its heading or actions, for example the signed-in profile and the group's name. It returns the static text, headings, and buttons immediately.
+- **One Suspense boundary per data region.** Queries live in small async server components wrapped in `<Suspense>` with a fallback that matches the final content size. The channel page is the clearest example: the header and quick actions render at once, while the pinned paper, message thread, and members card each stream independently and never wait on each other.
+- **Skeletons only where data goes.** Text, labels, and buttons that don't come from Supabase render without a skeleton. A skeleton appears only in the area its query will fill. Shared skeletons live in `src/components/ui/skeletons.tsx`.
+- **Client data keeps its own skeleton.** TanStack Query components (dashboard stats, slots, consultation lists) render a skeleton when `!data` and keep their cached results on later visits.
+- **Route loading fallbacks.** Each main route has a `loading.tsx` that re-exports a matching skeleton, so navigation shows the layout instantly while the route loads or (in dev) compiles.
+- **Initial values from the database** are passed into client components as server-rendered slots inside `<Suspense>` (see the dashboard accepting-requests toggle), not awaited in the page.
+- **Layout check stays blocking.** The `(app)` layout waits for the session because navigation items depend on the user's role. Everything else streams.
+
 ## Free-tier rules
 
 - Data is fetched with TanStack Query. The default `staleTime` is 3 minutes, so switching tabs reuses cached data.
