@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.11]
+
+### Changed
+- `/bookings` no longer waits on a server-side groups query. The booking form loads groups on the client through the shared `["groups-list"]` cache (also used by the channels page) with a skeleton and an error state, so the page shell and your consultations list render without blocking on Supabase.
+
 ## [0.1.10]
 
 ### Fixed

@@ -2,33 +2,20 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { LuChevronRight as ChevronRight, LuMessagesSquare as MessagesSquare } from "react-icons/lu";
-import { createClient } from "@/lib/supabase/client";
 import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
-
-type GroupRow = { id: string; name: string; thesis_title: string };
+import { GROUPS_QUERY_KEY, useGroupsQuery } from "@/lib/hooks/use-groups-query";
 
 export function GroupsLive() {
   const qc = useQueryClient();
-  const { data, isPending, isError } = useQuery({
-    queryKey: ["groups-list"],
-    staleTime: 3 * 60 * 1000,
-    queryFn: async (): Promise<GroupRow[]> => {
-      const { data, error } = await createClient()
-        .from("groups")
-        .select("id, name, thesis_title")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []) as GroupRow[];
-    },
-  });
+  const { data, isPending, isError } = useGroupsQuery();
 
   const specs = useMemo<RealtimeSpec[]>(
     () => [{ table: "groups" }, { table: "group_members" }, { table: "group_consultants" }],
     [],
   );
-  useRealtimeSubscriptions("groups-list", specs, () => qc.invalidateQueries({ queryKey: ["groups-list"] }));
+  useRealtimeSubscriptions("groups-list", specs, () => qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY }));
 
   if (isPending) {
     return (
