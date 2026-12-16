@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
+import { AcceptingToggle } from "@/components/dashboard/accepting-toggle";
 
 export const metadata = { title: "Dashboard" };
 
@@ -10,8 +12,20 @@ export default async function DashboardPage() {
   const me = await getCurrentUser();
   if (!me || (me.role !== "adviser" && me.role !== "co_adviser")) notFound();
 
-  const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("accepting_requests").eq("id", me.id).single();
+  return (
+    <DashboardView
+      name={me.fullName}
+      toggle={
+        <Suspense fallback={<div className="skeleton h-10 w-48 rounded-full" aria-hidden="true" />}>
+          <AcceptingToggleLoader userId={me.id} />
+        </Suspense>
+      }
+    />
+  );
+}
 
-  return <DashboardView name={me.fullName} accepting={data?.accepting_requests ?? true} />;
+async function AcceptingToggleLoader({ userId }: { userId: string }) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("accepting_requests").eq("id", userId).single();
+  return <AcceptingToggle initial={data?.accepting_requests ?? true} />;
 }

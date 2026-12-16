@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { ScheduleEditor, type AvailabilityRow, type HostedBooking } from "@/components/schedule/schedule-editor";
+import { ScheduleLoading } from "@/components/ui/skeletons";
 
 export const metadata = { title: "Schedule" };
 
@@ -9,20 +11,35 @@ export default async function SchedulePage() {
   await connection();
   const me = await getCurrentUser();
   if (!me || (me.role !== "adviser" && me.role !== "co_adviser" && me.role !== "consultant")) notFound();
+
+  return (
+    <div className="grid gap-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
+        <p className="text-sm text-muted">Set the weekly times students can book. Busy blocks take time out of them.</p>
+      </header>
+      <Suspense fallback={<ScheduleLoading />}>
+        <ScheduleLoader userId={me.id} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function ScheduleLoader({ userId }: { userId: string }) {
   const supabase = await createClient();
 
   const [profileRes, availRes, hostedRes] = await Promise.all([
-    supabase.from("profiles").select("timezone, booking_buffer_min").eq("id", me.id).single(),
+    supabase.from("profiles").select("timezone, booking_buffer_min").eq("id", userId).single(),
     supabase
       .from("availability_blocks")
       .select("id, kind, source, day_of_week, start_time, end_time, label")
-      .eq("owner_id", me.id)
+      .eq("owner_id", userId)
       .order("day_of_week")
       .order("start_time"),
     supabase
       .from("consultations")
       .select("id, starts_at, duration_min, mode, room, link_source, status, groups(name), requester:profiles!consultations_requester_id_fkey(full_name)")
-      .eq("host_id", me.id)
+      .eq("host_id", userId)
       .eq("status", "booked")
       .gte("starts_at", new Date().toISOString())
       .order("starts_at")
@@ -51,18 +68,12 @@ export default async function SchedulePage() {
   }));
 
   return (
-    <div className="grid gap-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
-        <p className="text-sm text-muted">Set the weekly times students can book. Busy blocks take time out of them.</p>
-      </header>
-      <ScheduleEditor
-        userId={me.id}
-        initialTimezone={profileRes.data?.timezone ?? "UTC"}
-        initialBuffer={profileRes.data?.booking_buffer_min ?? 10}
-        availability={availability}
-        hosted={hosted}
-      />
-    </div>
+    <ScheduleEditor
+      userId={userId}
+      initialTimezone={profileRes.data?.timezone ?? "UTC"}
+      initialBuffer={profileRes.data?.booking_buffer_min ?? 10}
+      availability={availability}
+      hosted={hosted}
+    />
   );
 }

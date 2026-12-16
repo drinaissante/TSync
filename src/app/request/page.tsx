@@ -1,20 +1,13 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { RequestForm, type FacultyOption } from "@/components/request/request-form";
+import { FormLoading } from "@/components/ui/skeletons";
 
 export const metadata = { title: "Request a faculty adviser" };
 
-export default async function RequestPage() {
-  await connection();
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("public_faculty_directory");
-  const faculty: FacultyOption[] = (data ?? []).map((f: { faculty_id: string; faculty_name: string; accepting: boolean }) => ({
-    id: f.faculty_id,
-    name: f.faculty_name,
-    accepting: f.accepting,
-  }));
-
+export default function RequestPage() {
   return (
     <div className="min-h-dvh px-4 py-10">
       <div className="mx-auto w-full max-w-2xl">
@@ -29,10 +22,24 @@ export default async function RequestPage() {
             is created and your leader receives an invite.
           </p>
           <div className="mt-6">
-            <RequestForm faculty={faculty} />
+            <Suspense fallback={<FormLoading />}>
+              <RequestFormLoader />
+            </Suspense>
           </div>
         </div>
       </div>
     </div>
   );
+}
+
+async function RequestFormLoader() {
+  await connection();
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("public_faculty_directory");
+  const faculty: FacultyOption[] = (data ?? []).map((f: { faculty_id: string; faculty_name: string; accepting: boolean }) => ({
+    id: f.faculty_id,
+    name: f.faculty_name,
+    accepting: f.accepting,
+  }));
+  return <RequestForm faculty={faculty} />;
 }

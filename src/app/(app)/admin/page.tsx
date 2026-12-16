@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { AdminUsers, type AdminUser, type Membership } from "@/components/admin/admin-users";
 import type { Role } from "@/lib/types";
+import { ListPageSkeleton } from "@/components/ui/skeletons";
 
 export const metadata = { title: "Admin" };
 
@@ -11,6 +13,22 @@ export default async function AdminPage() {
   const me = await getCurrentUser();
   if (!me?.isSuperadmin) notFound();
 
+  return (
+    <div className="grid gap-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+        <p className="text-sm text-muted">
+          Change a role here. A user must be removed from their groups before their role can change.
+        </p>
+      </header>
+      <Suspense fallback={<ListPageSkeleton rows={4} />}>
+        <AdminUsersLoader currentUserId={me.id} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function AdminUsersLoader({ currentUserId }: { currentUserId: string }) {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_list_users");
   if (error) throw new Error("Could not load users. " + error.message);
@@ -32,14 +50,9 @@ export default async function AdminPage() {
   }));
 
   return (
-    <div className="grid gap-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-        <p className="text-sm text-muted">
-          {users.length} accounts. Change a role here. A user must be removed from their groups before their role can change.
-        </p>
-      </header>
-      <AdminUsers users={users} currentUserId={me.id} />
-    </div>
+    <>
+      <p className="text-xs text-muted">{users.length} accounts</p>
+      <AdminUsers users={users} currentUserId={currentUserId} />
+    </>
   );
 }
