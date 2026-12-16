@@ -28,5 +28,5 @@ export default async function DashboardPage() {
 async function AcceptingToggleLoader({ userId }: { userId: string }) {
   const supabase = await createClient();
   const { data } = await supabase.from("profiles").select("accepting_requests").eq("id", userId).single();
-  return <AcceptingToggle initial={data?.accepting_requests ?? true} />;
+  return <AcceptingToggle userId={userId} initial={data?.accepting_requests ?? true} />;
 }

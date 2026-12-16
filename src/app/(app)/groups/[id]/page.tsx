@@ -75,7 +75,7 @@ export default async function GroupChannelPage({ params }: Params) {
               Consultant code: <span className="font-mono font-semibold select-all">{group.share_slug}</span>
             </p>
           )}
-          {(staff || isLeader) && <InviteLinksPanel groupId={group.id} leaderOnly={!staff} />}
+          {(staff || isLeader) && <InviteLinksPanel groupId={group.id} userId={me.id} leaderOnly={!staff} />}
         </div>
       </aside>
     </div>

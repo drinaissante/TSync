@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import { TimetableScanner } from "@/components/schedule/timetable-scanner";
 import { LocalTime } from "@/components/ui/local-time";
+import { TIMEZONES } from "@/lib/booking/timezones";
 
 const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", dateStyle: "medium", timeStyle: "short" };
 
@@ -33,14 +34,6 @@ export type HostedBooking = {
 };
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-function timezones(): string[] {
-  try {
-    const list = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone");
-    if (list?.length) return list;
-  } catch {}
-  return ["UTC"];
-}
 
 export function ScheduleEditor({
   userId,
@@ -77,7 +70,11 @@ const SettingsCard = memo(function SettingsCard({ userId, initialTimezone, initi
   const [tz, setTz] = useState(initialTimezone);
   const [buffer, setBuffer] = useState(initialBuffer);
   const [saving, startTransition] = useTransition();
-  const zones = useMemo(() => timezones(), []);
+  // Static list from the repo: Intl.supportedValuesOf differs between Node and browsers and breaks hydration.
+  const zones = useMemo(
+    () => (TIMEZONES.includes(initialTimezone) ? TIMEZONES : [initialTimezone, ...TIMEZONES]),
+    [initialTimezone],
+  );
 
   function save() {
     startTransition(async () => {

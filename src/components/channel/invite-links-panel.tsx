@@ -28,7 +28,15 @@ async function sha256Hex(input: string) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function InviteLinksPanel({ groupId, leaderOnly = false }: { groupId: string; leaderOnly?: boolean }) {
+export function InviteLinksPanel({
+  groupId,
+  userId,
+  leaderOnly = false,
+}: {
+  groupId: string;
+  userId: string;
+  leaderOnly?: boolean;
+}) {
   const targets = leaderOnly ? LEADER_TARGETS : ALL_TARGETS;
   const [target, setTarget] = useState(targets[0].value);
   const [maxUses, setMaxUses] = useState(5);
@@ -43,10 +51,6 @@ export function InviteLinksPanel({ groupId, leaderOnly = false }: { groupId: str
     setBusy(true);
     try {
       const supabase = createClient();
-      const { data: claimsData } = await supabase.auth.getClaims();
-      const userId = claimsData?.claims.sub;
-      if (!userId) throw new Error("Sign in again to create a link.");
-
       const token = randomToken();
       const { error } = await supabase.from("invite_links").insert({
         token_hash: await sha256Hex(token),

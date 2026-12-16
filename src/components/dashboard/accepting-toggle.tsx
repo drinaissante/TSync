@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 
 /** Loaded on its own (inside a Suspense boundary) so the dashboard header renders immediately. */
-export function AcceptingToggle({ initial }: { initial: boolean }) {
+export function AcceptingToggle({ userId, initial }: { userId: string; initial: boolean }) {
   const [on, setOn] = useState(initial);
   const [busy, setBusy] = useState(false);
 
@@ -13,13 +13,7 @@ export function AcceptingToggle({ initial }: { initial: boolean }) {
     const next = !on;
     setBusy(true);
     const supabase = createClient();
-    const { data: claimsData } = await supabase.auth.getClaims();
-    const userId = claimsData?.claims.sub;
-    if (!userId) {
-      setBusy(false);
-      toast.error("Sign in again to change availability.");
-      return;
-    }
+    // The id comes from the server session; no browser auth lookup that can race a token refresh.
     // Returning the row confirms the update applied. Row-level security can block it silently otherwise.
     const { data, error } = await supabase
       .from("profiles")

@@ -3,6 +3,13 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.8]
+
+### Fixed
+- Hydration mismatch on `/schedule`: the timezone select now uses a static IANA list in `src/lib/booking/timezones.ts` instead of `Intl.supportedValuesOf`, which differs between Node and browsers.
+- "Sign in again" errors when toggling accepting requests or creating invite links: those client components receive the user id from the server session as a prop instead of calling `getClaims()` in the browser.
+- Sign-out no longer hangs on a slow Auth server: it waits at most 3 seconds, clears the Supabase auth cookies locally, and redirects.
+
 ## [0.1.7]
 
 ### Added

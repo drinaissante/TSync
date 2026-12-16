@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -141,6 +141,18 @@ export async function resendConfirmationAction(_prev: AuthState, formData: FormD
 
 export async function signOutAction() {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // Do not let a slow Auth server keep the button pending. After 3s, fall through and clear
+  // the local session cookies ourselves.
+  const signOut = supabase.auth.signOut().catch(() => null);
+  await Promise.race([signOut, new Promise((resolve) => setTimeout(resolve, 3000))]);
+
+  try {
+    const cookieStore = await cookies();
+    for (const { name } of cookieStore.getAll()) {
+      if (name.startsWith("sb-") && name.includes("-auth-token")) cookieStore.delete(name);
+    }
+  } catch {
+    // Cookie jar unavailable; the redirect still signs the user out of this page.
+  }
   redirect("/login");
 }
