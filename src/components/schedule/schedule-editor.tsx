@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useState, useTransition } from "react";
+import { memo, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LuCalendarClock as CalendarClock, LuClock as Clock, LuLoaderCircle as Loader2, LuPlus as Plus, LuTrash2 as Trash2, LuVideo as Video, LuMapPin as MapPin } from "react-icons/lu";
@@ -38,12 +38,14 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 export function ScheduleEditor({
   userId,
   initialTimezone,
+  initialTimezoneAuto,
   initialBuffer,
   availability,
   hosted,
 }: {
   userId: string;
   initialTimezone: string;
+  initialTimezoneAuto: boolean;
   initialBuffer: number;
   availability: AvailabilityRow[];
   hosted: HostedBooking[];
@@ -51,7 +53,12 @@ export function ScheduleEditor({
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="grid min-w-0 gap-6">
-        <SettingsCard userId={userId} initialTimezone={initialTimezone} initialBuffer={initialBuffer} />
+        <SettingsCard
+          userId={userId}
+          initialTimezone={initialTimezone}
+          initialTimezoneAuto={initialTimezoneAuto}
+          initialBuffer={initialBuffer}
+        />
         <TimetableScanner userId={userId} />
         <AvailabilityCard userId={userId} rows={availability} />
       </div>
@@ -66,24 +73,88 @@ export function ScheduleEditor({
 const cardCls = "grid gap-4 rounded-xl border border-border bg-surface p-4 sm:p-5";
 const inputCls = "h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
 
-const SettingsCard = memo(function SettingsCard({ userId, initialTimezone, initialBuffer }: { userId: string; initialTimezone: string; initialBuffer: number }) {
+/** Browser zone if it is in the static list; never called during render. */
+function browserTimeZone(): string | null {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return zone && TIMEZONES.includes(zone) ? zone : null;
+  } catch {
+    return null;
+  }
+}
+
+const SettingsCard = memo(function SettingsCard({
+  userId,
+  initialTimezone,
+  initialTimezoneAuto,
+  initialBuffer,
+}: {
+  userId: string;
+  initialTimezone: string;
+  initialTimezoneAuto: boolean;
+  initialBuffer: number;
+}) {
   const [tz, setTz] = useState(initialTimezone);
+  const [auto, setAuto] = useState(initialTimezoneAuto);
   const [buffer, setBuffer] = useState(initialBuffer);
   const [saving, startTransition] = useTransition();
+  const detected = useRef(false);
   // Static list from the repo: Intl.supportedValuesOf differs between Node and browsers and breaks hydration.
   const zones = useMemo(
     () => (TIMEZONES.includes(initialTimezone) ? TIMEZONES : [initialTimezone, ...TIMEZONES]),
     [initialTimezone],
   );
 
+  // Auto mode: adopt the browser's time zone once after mount and save it silently.
+  // Detection stays out of render so server and client HTML match.
+  useEffect(() => {
+    if (detected.current) return;
+    detected.current = true;
+    if (!auto) return;
+    const zone = browserTimeZone();
+    if (!zone || zone === tz) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTz(zone);
+    void createClient()
+      .from("profiles")
+      .update({ timezone: zone, timezone_auto: true })
+      .eq("id", userId)
+      .then(({ error }: { error: { message: string } | null }) => {
+        if (error) toast.error("Could not save your detected timezone. Pick it manually and save.");
+        else toast.success(`Timezone set to ${zone} from your browser.`);
+      });
+  }, [auto, tz, userId]);
+
   function save() {
     startTransition(async () => {
       const { error } = await createClient()
         .from("profiles")
-        .update({ timezone: tz, booking_buffer_min: Math.min(60, Math.max(0, Math.round(buffer))) })
+        .update({
+          timezone: tz,
+          timezone_auto: auto,
+          booking_buffer_min: Math.min(60, Math.max(0, Math.round(buffer))),
+        })
         .eq("id", userId);
       if (error) toast.error("Could not save settings.");
       else toast.success("Booking settings saved.");
+    });
+  }
+
+  function useBrowserZone() {
+    const zone = browserTimeZone();
+    if (!zone) {
+      toast.error("Could not detect your browser timezone. Pick one from the list.");
+      return;
+    }
+    setTz(zone);
+    setAuto(true);
+    startTransition(async () => {
+      const { error } = await createClient()
+        .from("profiles")
+        .update({ timezone: zone, timezone_auto: true })
+        .eq("id", userId);
+      if (error) toast.error("Could not save the detected timezone.");
+      else toast.success(`Timezone set to ${zone} from your browser.`);
     });
   }
 
@@ -91,15 +162,25 @@ const SettingsCard = memo(function SettingsCard({ userId, initialTimezone, initi
     <section className={cardCls}>
       <h2 className="flex items-center gap-2 text-sm font-semibold"><Clock className="size-4" /> Booking settings</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-1.5 text-sm">
-          <span className="font-medium">Your timezone</span>
-          <select value={tz} onChange={(e) => setTz(e.target.value)} className={inputCls}>
-            {zones.map((z) => (
-              <option key={z} value={z}>{z}</option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1.5 text-sm">
+        <div className="grid content-start gap-1.5 text-sm">
+          <label className="grid gap-1.5">
+            <span className="font-medium">Your timezone</span>
+            <select value={tz} onChange={(e) => { setTz(e.target.value); setAuto(false); }} className={inputCls}>
+              {zones.map((z) => (
+                <option key={z} value={z}>{z}</option>
+              ))}
+            </select>
+          </label>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span>{auto ? "Auto-detected from your browser." : "Set manually."}</span>
+            {!auto && (
+              <button type="button" onClick={useBrowserZone} disabled={saving} className="text-accent underline underline-offset-2 disabled:opacity-60">
+                Use browser timezone
+              </button>
+            )}
+          </div>
+        </div>
+        <label className="grid gap-1.5 content-start text-sm">
           <span className="font-medium">Buffer between bookings (minutes)</span>
           <input
             type="number"

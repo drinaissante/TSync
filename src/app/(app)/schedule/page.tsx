@@ -31,7 +31,7 @@ async function ScheduleLoader({ userId }: { userId: string }) {
   const supabase = await createClient();
 
   const [profileRes, availRes, hostedRes] = await Promise.all([
-    supabase.from("profiles").select("timezone, booking_buffer_min").eq("id", userId).single(),
+    supabase.from("profiles").select("timezone, timezone_auto, booking_buffer_min").eq("id", userId).single(),
     supabase
       .from("availability_blocks")
       .select("id, kind, source, day_of_week, start_time, end_time, label")
@@ -73,6 +73,7 @@ async function ScheduleLoader({ userId }: { userId: string }) {
     <ScheduleEditor
       userId={userId}
       initialTimezone={profileRes.data?.timezone ?? "UTC"}
+      initialTimezoneAuto={profileRes.data?.timezone_auto ?? true}
       initialBuffer={profileRes.data?.booking_buffer_min ?? 10}
       availability={availability}
       hosted={hosted}

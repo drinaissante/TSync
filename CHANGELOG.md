@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.9]
+
+### Added
+- Time zone auto-detection on the schedule page: the browser's zone is detected after mount and auto-saved when `timezone_auto` is on. Manual selection turns auto off; "Use browser timezone" turns it back on. Existing non-UTC profiles keep their saved zone as manual (`09_timezone_auto.sql`).
+
 ## [0.1.8]
 
 ### Fixed
