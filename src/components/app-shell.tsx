@@ -76,7 +76,7 @@ export function AppShell({ role, isSuperadmin, displayName, children, signOutAct
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
+    <Link href="/dashboard" prefetch={false} className="flex items-center gap-2 font-semibold">
       <span className="grid place-items-center size-8 rounded-lg bg-accent text-accent-fg text-sm">T</span>
       {!compact && <span>TSync</span>}
     </Link>
@@ -90,6 +90,7 @@ function DesktopLink({ item }: { item: NavItem }) {
   return (
     <Link
       href={item.href}
+      prefetch={false}
       aria-current={active ? "page" : undefined}
       className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
         active ? "bg-accent text-accent-fg" : "text-fg hover:bg-surface-2"
@@ -134,6 +135,7 @@ function MobileDock({ items }: { items: NavItem[] }) {
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  prefetch={false}
                   aria-current={active ? "page" : undefined}
                   className={`flex flex-col items-center gap-1 py-2.5 text-[11px] ${
                     active ? "text-accent font-medium" : "text-muted"
@@ -175,7 +177,7 @@ function MobileDock({ items }: { items: NavItem[] }) {
                 const Icon = item.icon;
                 return (
                   <li key={item.href}>
-                    <Link href={item.href} className="flex items-center gap-3 rounded-lg px-3 py-3 hover:bg-surface-2">
+                    <Link href={item.href} prefetch={false} className="flex items-center gap-3 rounded-lg px-3 py-3 hover:bg-surface-2">
                       <Icon className="size-5 text-muted" />
                       {item.label}
                     </Link>

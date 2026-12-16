@@ -93,3 +93,6 @@ All three must pass before committing. For auth or database changes, also test w
 - Index and constraint expressions must be `IMMUTABLE`. Timestamp arithmetic with intervals is not. Store `ends_at` instead.
 - On Supabase, `pgcrypto` lives in the `extensions` schema. Qualify `extensions.digest(...)` and include `extensions` in a function's `search_path`.
 - Next.js: `middleware` is now `proxy.ts`. Cache Components are disabled in `next.config.ts`.
+- **Session checks use `getClaims()`, not `getUser()`.** With asymmetric signing keys the JWT is verified locally, so navigation does not call the Auth server. Only call `getUser()` from Server Actions, where refreshed cookies can actually be written.
+- **Do not prefetch protected links.** Nav and list links set `prefetch={false}` so a burst of parallel RSC requests does not race on refresh-token rotation and log the user out.
+- **Slow pages usually mean a missing index.** RLS helper queries run per row; every column those helpers filter by needs an index (see `07_performance.sql`).

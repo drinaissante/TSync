@@ -62,6 +62,7 @@ async function GroupsList() {
         <li key={g.id}>
           <Link
             href={`/groups/${g.id}`}
+            prefetch={false}
             className="group flex items-center gap-3 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-accent"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-2 text-accent">

@@ -3,6 +3,12 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.1]
+
+### Fixed
+- Slow authenticated pages (notably `/schedule`): added missing indexes on the columns RLS checks and joins filter by, and replaced nested policy helper calls with single-query helpers (`07_performance.sql`).
+- Random sign-outs: session checks now verify JWTs locally with `getClaims()` instead of calling the Auth server on every render, redirects keep refreshed cookies, and navigation links no longer prefetch in parallel.
+
 ## [0.1.0]
 
 ### Added

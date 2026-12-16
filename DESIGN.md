@@ -96,6 +96,14 @@ Pages and navigation feel instant because every route returns its static frame f
 - **Initial values from the database** are passed into client components as server-rendered slots inside `<Suspense>` (see the dashboard accepting-requests toggle), not awaited in the page.
 - **Layout check stays blocking.** The `(app)` layout waits for the session because navigation items depend on the user's role. Everything else streams.
 
+## Session handling and performance
+
+- The proxy refreshes the session once per request with `getClaims()`. With asymmetric signing keys the JWT is verified locally, so ordinary navigation makes no Auth server call.
+- Server components read the user with `getClaims()` too (cached per request), then fetch the profile row. Only Server Actions call `getUser()`, because only they can write refreshed cookies.
+- When the proxy redirects to login it copies any cookie updates from the refresh onto the redirect.
+- Links inside the app use `prefetch={false}`. Next.js prefetches visible links in parallel, and when the access token is expiring those requests race to refresh the same token, which can invalidate the session.
+- Hot RLS helpers (`can_access_group`, `can_view_profile`) are single SQL functions backed by the indexes in `supabase/07_performance.sql`. Add an index whenever a new policy filters on a column.
+
 ## Free-tier rules
 
 - Data is fetched with TanStack Query. The default `staleTime` is 3 minutes, so switching tabs reuses cached data.

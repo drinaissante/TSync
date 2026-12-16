@@ -30,25 +30,29 @@ export type CurrentUser = {
   isSuperadmin: boolean;
 };
 
-/** Deduplicated per request, so layouts and pages share one lookup. */
+/**
+ * Deduplicated per request, so layouts and pages share one lookup.
+ * Uses getClaims() rather than getUser(): with asymmetric signing keys the JWT is verified
+ * locally instead of calling the Auth server on every render.
+ */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims.sub;
+  if (!userId) return null;
   const { data: profile } = await supabase
     .from("profiles")
     .select("role, full_name, email, is_superadmin")
-    .eq("id", user.id)
+    .eq("id", userId)
     .maybeSingle();
   if (!profile) return null;
   return {
-    id: user.id,
+    id: userId,
     email: profile.email,
     role: profile.role as Role,
     fullName: profile.full_name,
-    confirmed: !!user.email_confirmed_at,
+    // A session is only issued after email confirmation, so a valid claim means a confirmed account.
+    confirmed: true,
     isSuperadmin: profile.is_superadmin === true,
   };
 });

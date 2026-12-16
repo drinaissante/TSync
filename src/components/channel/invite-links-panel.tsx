@@ -43,8 +43,9 @@ export function InviteLinksPanel({ groupId, leaderOnly = false }: { groupId: str
     setBusy(true);
     try {
       const supabase = createClient();
-      const { data: userRes } = await supabase.auth.getUser();
-      if (!userRes.user) throw new Error("Sign in again to create a link.");
+      const { data: claimsData } = await supabase.auth.getClaims();
+      const userId = claimsData?.claims.sub;
+      if (!userId) throw new Error("Sign in again to create a link.");
 
       const token = randomToken();
       const { error } = await supabase.from("invite_links").insert({
@@ -52,7 +53,7 @@ export function InviteLinksPanel({ groupId, leaderOnly = false }: { groupId: str
         group_id: groupId,
         target_role: option.role,
         target_sub_role: option.subRole ?? null,
-        created_by: userRes.user.id,
+        created_by: userId,
         max_uses: limit,
         expires_at: new Date(Date.now() + EXPIRY_MS).toISOString(),
       });

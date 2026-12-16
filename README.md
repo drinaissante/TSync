@@ -50,6 +50,7 @@ Run these files in the Supabase SQL Editor, **in this order**. Each file is safe
 4. `supabase/04_storage_and_grants.sql`: storage buckets, storage policies, grants
 5. `supabase/05_paper_collaboration.sql`: member publishing, rollback rules, orphan check
 6. `supabase/06_booking.sql`: booking rules, notes, cancellation, host directory
+7. `supabase/07_performance.sql`: indexes and lighter RLS helpers for hot paths
 
 Then in **Authentication → Providers**, keep Email enabled with "Confirm email" on. Google is not used.
 

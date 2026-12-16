@@ -13,8 +13,9 @@ export function AcceptingToggle({ initial }: { initial: boolean }) {
     const next = !on;
     setBusy(true);
     const supabase = createClient();
-    const { data: userRes } = await supabase.auth.getUser();
-    if (!userRes.user) {
+    const { data: claimsData } = await supabase.auth.getClaims();
+    const userId = claimsData?.claims.sub;
+    if (!userId) {
       setBusy(false);
       toast.error("Sign in again to change availability.");
       return;
@@ -23,7 +24,7 @@ export function AcceptingToggle({ initial }: { initial: boolean }) {
     const { data, error } = await supabase
       .from("profiles")
       .update({ accepting_requests: next })
-      .eq("id", userRes.user.id)
+      .eq("id", userId)
       .select("accepting_requests");
     setBusy(false);
     if (error || !data?.length) {
