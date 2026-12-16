@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
@@ -18,8 +17,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        {/* External same-origin script: allowed by script-src 'self' without a nonce, so no inline tag. */}
-        <Script src="/theme-init.js" strategy="beforeInteractive" />
+        {/*
+          Plain external same-origin script, allowed by script-src 'self' with no nonce.
+          Do not replace with next/script beforeInteractive: it injects an inline loader with a
+          CSP nonce, and the browser strips that attribute before hydration, causing a mismatch.
+        */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/theme-init.js" />
         <Providers>{children}</Providers>
       </body>
     </html>

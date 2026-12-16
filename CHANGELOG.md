@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.4]
+
+### Fixed
+- Hydration mismatch from `next/script` `beforeInteractive`: it still injected an inline loader with a CSP nonce. The theme bootstrap now uses a plain `<script src="/theme-init.js" />` with no nonce attribute.
+
 ## [0.1.3]
 
 ### Fixed

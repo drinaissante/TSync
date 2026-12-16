@@ -80,7 +80,7 @@ Themes are defined as CSS custom properties in `src/app/globals.css`:
 - Presets: `light` (default), `dark`, `pink`, `green`.
 - Each preset sets the same set of variables: `--bg`, `--surface`, `--surface-2`, `--fg`, `--muted`, `--accent`, `--accent-fg`, `--border`, `--ring`, `--danger`, `--success`, `--warning`.
 - Tailwind maps these in `@theme inline`, so classes like `bg-surface` and `text-accent` follow the active theme.
-- The choice is saved in `localStorage` and applied before hydration by `public/theme-init.js` (loaded through `<Script strategy="beforeInteractive" />`). It is an external same-origin script so it needs no nonce and React never compares an inline tag. The script's theme list must match `THEMES` in `src/lib/theme.ts`.
+- The choice is saved in `localStorage` and applied before hydration by `public/theme-init.js`, loaded with a plain `<script src="/theme-init.js" />` as the first element in `<body>`. It is an external same-origin script, so it needs no nonce and React never compares an inline tag. Do not switch it to `next/script` with `beforeInteractive`: that emits an inline loader carrying the CSP nonce, which browsers strip before hydration. The script's theme list must match `THEMES` in `src/lib/theme.ts`.
 - Components never format timestamps or read the clock directly during render. `<LocalTime>` renders UTC on the server and switches to the viewer's time zone after mount; `useNow()` returns `0` during SSR and hydration. Both keep server HTML and client markup identical.
 
 To add a theme: add a `[data-theme="name"]` block in `globals.css`, then add its id and label to `THEMES` in `src/lib/theme.ts`.
