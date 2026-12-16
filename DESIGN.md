@@ -104,6 +104,18 @@ Pages and navigation feel instant because every route returns its static frame f
 - Links inside the app use `prefetch={false}`. Next.js prefetches visible links in parallel, and when the access token is expiring those requests race to refresh the same token, which can invalidate the session.
 - Hot RLS helpers (`can_access_group`, `can_view_profile`) are single SQL functions backed by the indexes in `supabase/07_performance.sql`. Add an index whenever a new policy filters on a column.
 
+## Content Security Policy
+
+Every response carries a strict, nonce-based CSP built in `src/proxy.ts`:
+
+- **Scripts:** `'self' 'nonce-{random}' 'strict-dynamic'`, plus hCaptcha's loader hosts. Next.js reads the nonce from the request CSP header and adds it to its own scripts; trusted scripts may load hCaptcha's widget. `'unsafe-eval'` is added only in development.
+- **Styles:** `'self' 'unsafe-inline'` and hCaptcha assets. Inline styles stay allowed because the hCaptcha widget sets style attributes; inline script is never allowed outside the nonce.
+- **Connections:** self, the Supabase project (https and wss) and hCaptcha verification origins.
+- **Frames:** only hCaptcha assets. `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, and `upgrade-insecure-requests` in production.
+- All pages render dynamically (`await connection()`) so each response can carry a fresh nonce. Static prerendering would freeze scripts without a matching nonce.
+
+Adding an external service means adding its origin to the right directive in `buildCsp`. Never weaken `script-src` with `'unsafe-inline'`.
+
 ## Free-tier rules
 
 - Data is fetched with TanStack Query. The default `staleTime` is 3 minutes, so switching tabs reuses cached data.

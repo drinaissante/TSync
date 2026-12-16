@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.2]
+
+### Security
+- Strict nonce-based Content Security Policy on every response: scripts require a per-request nonce with `strict-dynamic`, frames and connections are limited to self, Supabase and hCaptcha, and inline objects and framing are blocked. All pages render dynamically so the nonce is fresh each request.
+
 ## [0.1.1]
 
 ### Fixed

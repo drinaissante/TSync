@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { LuArrowRight as ArrowRight, LuMessagesSquare as MessagesSquare, LuFileText as FileText, LuCalendarClock as CalendarClock, LuShieldCheck as ShieldCheck } from "react-icons/lu";
 import { AppFooter } from "@/components/app-shell";
 
@@ -9,7 +10,9 @@ const FEATURES = [
   { icon: ShieldCheck, title: "Role-aware access", body: "Advisers, co-advisers, consultants and advisees each see only what they need." },
 ];
 
-export default function Home() {
+export default async function Home() {
+  // Dynamic rendering is required so Next.js can attach the per-request CSP nonce.
+  await connection();
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="flex items-center justify-between px-4 h-14 max-w-6xl w-full mx-auto">
