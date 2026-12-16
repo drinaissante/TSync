@@ -51,6 +51,7 @@ Run these files in the Supabase SQL Editor, **in this order**. Each file is safe
 5. `supabase/05_paper_collaboration.sql`: member publishing, rollback rules, orphan check
 6. `supabase/06_booking.sql`: booking rules, notes, cancellation, host directory
 7. `supabase/07_performance.sql`: indexes and lighter RLS helpers for hot paths
+8. `supabase/08_realtime.sql`: publishes tables for Supabase Realtime (channel, bookings, schedule, requests, invite links, dashboard)
 
 Then in **Authentication → Providers**, keep Email enabled with "Confirm email" on. Google is not used.
 
@@ -112,7 +113,7 @@ scripts/seed.mjs    Demo data
 
 ## Known limits
 
-- Realtime updates aren't enabled, to stay within free-tier limits. Pages refresh on send or reload.
+- Realtime subscriptions cover channels, bookings, schedule, requests, invite links, and the dashboard. Notifications and email reminders are not included.
 - Public request submissions are rate-limited per network, so shared Wi-Fi can hit the limit together.
 - Google sign-in is not included.
 

@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { memo, useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
+import { memo, useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
 import { toast } from "sonner";
 import { LuArrowLeft as ArrowLeft, LuCalendarClock as CalendarClock, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuMessageSquare as MessageSquare, LuSend as Send, LuVideo as Video } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
@@ -24,7 +26,24 @@ type Props = {
 };
 
 export function ConsultationDetail({ item, viewerId, initialNotes, isInternalPage }: Props) {
+  const qc = useQueryClient();
+  const router = useRouter();
   const [cancelled, setCancelled] = useState(item.status === "cancelled");
+
+  const noteSpecs = useMemo<RealtimeSpec[]>(
+    () => [{ table: "consultation_notes", filter: `consultation_id=eq.${item.id}` }],
+    [item.id],
+  );
+  useRealtimeSubscriptions("consultation-notes-rt", noteSpecs, () => {
+    qc.invalidateQueries({ queryKey: ["consultation-notes", item.id] });
+  });
+
+  const rowSpecs = useMemo<RealtimeSpec[]>(
+    () => [{ table: "consultations", event: "UPDATE", filter: `id=eq.${item.id}` }],
+    [item.id],
+  );
+  useRealtimeSubscriptions("consultation-row-rt", rowSpecs, () => router.refresh(), 400);
+
   const [cancelling, setCancelling] = useState(false);
   const now = useNow();
   const isUpcoming = now > 0 && new Date(item.startsAt).getTime() > now;

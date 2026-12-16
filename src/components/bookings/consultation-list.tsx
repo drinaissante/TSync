@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { memo, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuCalendarDays as CalendarDays, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuVideo as Video } from "react-icons/lu";
 import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
@@ -64,7 +64,7 @@ function Section({ title, empty, children }: { title: string; empty?: string; ch
 }
 
 const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; viewerId: string }) {
-  const router = useRouter();
+  const qc = useQueryClient();
   const [pending, startTransition] = useTransition();
   const [cancelled, setCancelled] = useState(item.status === "cancelled");
   const now = useNow();
@@ -78,7 +78,8 @@ const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; view
       if (res.ok) {
         setCancelled(true);
         toast.success("Consultation cancelled.");
-        router.refresh();
+        qc.invalidateQueries({ queryKey: ["my-consultations"] });
+        qc.invalidateQueries({ queryKey: ["booking-slots"] });
       } else toast.error(res.error);
     });
   }

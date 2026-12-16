@@ -7,6 +7,7 @@ import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { PinnedPaper, type PaperVersion, type ViewReceipt } from "@/components/channel/pinned-paper";
 import { MessageThread, type ChannelMessage } from "@/components/channel/message-thread";
 import { InviteLinksPanel } from "@/components/channel/invite-links-panel";
+import { ChannelRealtime } from "@/components/channel/channel-realtime";
 import { ROLE_LABEL, type Role, type SubRole } from "@/lib/types";
 
 export const metadata = { title: "Channel" };
@@ -36,6 +37,7 @@ export default async function GroupChannelPage({ params }: Params) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
+      <ChannelRealtime groupId={group.id} />
       <section className="min-w-0 grid gap-4">
         <header>
           <p className="text-xs uppercase tracking-wide text-muted">Channel</p>

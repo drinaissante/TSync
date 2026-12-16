@@ -122,7 +122,9 @@ Adding an external service means adding its origin to the right directive in `bu
 - Data is fetched with TanStack Query. The default `staleTime` is 3 minutes, so switching tabs reuses cached data.
 - Heavy subtrees are memoized, and typing stays in leaf components (message composer, note composer).
 - Gemini runs only on the "Scan with AI" click. Results are saved, so reloads cost nothing. The model list is tried once each, in order.
-- No realtime subscriptions and no polling.
+- Realtime is used instead of polling. `useRealtimeSubscriptions` opens one Supabase channel per mounted feature, filters events by ids where possible, debounces invalidations, and removes the channel on unmount. Tables are published by `supabase/08_realtime.sql`; event payloads stay subject to RLS.
+- Covered live: channel messages, paper versions and view receipts, members/consultants, bookings and slots, consultation notes, schedule availability and hosted bookings, adviser dashboard metrics, requests inbox, invite links, and the channels list.
+- Client queries (requests, invite links, bookings list, channels list, dashboard metrics, notes, slots) keep a TanStack cache of 1–3 minutes, so returning to a page renders immediately and refreshes in the background.
 - Queries select only the columns they render.
 
 ## Known limits

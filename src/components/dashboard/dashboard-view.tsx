@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { memo, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { memo, type ReactNode, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
 import { LuActivity as Activity, LuCalendarDays as CalendarDays, LuClock as Clock, LuEye as Eye, LuEyeOff as EyeOff, LuFolderOpen as FolderOpen, LuUsers as Users } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { LocalTime } from "@/components/ui/local-time";
@@ -28,7 +29,8 @@ type Stats = {
 
 const STATS_KEY = ["adviser-dashboard"] as const;
 
-export function DashboardView({ name, toggle }: { name: string; toggle: ReactNode }) {
+export function DashboardView({ profileId, name, toggle }: { profileId: string; name: string; toggle: ReactNode }) {
+  const qc = useQueryClient();
   const { data, isError } = useQuery({
     queryKey: STATS_KEY,
     // Refreshed at most every 3 minutes, and reused when switching tabs.
@@ -41,6 +43,17 @@ export function DashboardView({ name, toggle }: { name: string; toggle: ReactNod
       return data as Stats;
     },
   });
+
+  // Live metrics: refreshes when your bookings, papers, or view receipts change.
+  const specs = useMemo<RealtimeSpec[]>(
+    () => [
+      { table: "consultations", filter: `host_id=eq.${profileId}` },
+      { table: "paper_versions" },
+      { table: "paper_views", event: "INSERT" },
+    ],
+    [profileId],
+  );
+  useRealtimeSubscriptions("dashboard", specs, () => qc.invalidateQueries({ queryKey: STATS_KEY }), 500);
 
   return (
     <div className="grid gap-6">

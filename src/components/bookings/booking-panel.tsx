@@ -2,7 +2,8 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
 import { toast } from "sonner";
 import { LuCalendarClock as CalendarClock, LuLoaderCircle as Loader2, LuShieldAlert as ShieldAlert } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
@@ -15,6 +16,7 @@ type Host = { host_id: string; host_name: string; host_role: Role; is_team: bool
 
 export function BookingPanel({ groups }: { groups: GroupOption[] }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const [groupId, setGroupId] = useState(groups[0].id);
   const [hostId, setHostId] = useState("");
   const [duration, setDuration] = useState<30 | 45 | 60>(30);
@@ -44,6 +46,21 @@ export function BookingPanel({ groups }: { groups: GroupOption[] }) {
       if (error) throw error;
       return (data ?? []) as string[];
     },
+  });
+
+  // Refresh the selected host's slots when they add availability or someone books/cancels.
+  const slotSpecs = useMemo<RealtimeSpec[]>(
+    () =>
+      hostId
+        ? [
+            { table: "consultations", filter: `host_id=eq.${hostId}` },
+            { table: "availability_blocks", filter: `owner_id=eq.${hostId}` },
+          ]
+        : [],
+    [hostId],
+  );
+  useRealtimeSubscriptions("booking-slots", slotSpecs, () => {
+    if (hostId) qc.invalidateQueries({ queryKey: ["booking-slots", hostId] });
   });
 
   const { team, others } = useMemo(() => {
@@ -81,6 +98,8 @@ export function BookingPanel({ groups }: { groups: GroupOption[] }) {
       });
       if (res.ok) {
         toast.success("Consultation booked.");
+        qc.invalidateQueries({ queryKey: ["my-consultations"] });
+        qc.invalidateQueries({ queryKey: ["booking-slots"] });
         router.push(`/bookings/${res.consultationId}`);
       } else {
         toast.error(res.error);

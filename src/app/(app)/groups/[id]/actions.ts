@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { validatePaperLink } from "@/lib/validation/paper";
@@ -62,7 +61,6 @@ export async function addPaperVersionAction(input: {
   });
   if (error) return { ok: false, error: "You do not have permission to publish a version for this paper." };
 
-  revalidatePath(`/groups/${groupId.data}`);
   return { ok: true, message: `Version ${(latest?.version_no ?? 0) + 1} published.` };
 }
 

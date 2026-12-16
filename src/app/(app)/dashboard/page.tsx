@@ -14,6 +14,7 @@ export default async function DashboardPage() {
 
   return (
     <DashboardView
+      profileId={me.id}
       name={me.fullName}
       toggle={
         <Suspense fallback={<div className="skeleton h-10 w-48 rounded-full" aria-hidden="true" />}>

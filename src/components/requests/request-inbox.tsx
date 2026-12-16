@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { memo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuCheck as Check, LuInbox as Inbox, LuLoaderCircle as Loader2, LuX as X } from "react-icons/lu";
 import { decideRequestAction, requestGroupByCodeAction } from "@/app/(app)/requests/actions";
@@ -46,7 +46,7 @@ export function RequestInbox({ requests, isFaculty }: { requests: InboxRequest[]
 }
 
 const RequestCard = memo(function RequestCard({ request: r, isFaculty }: { request: InboxRequest; isFaculty: boolean }) {
-  const router = useRouter();
+  const qc = useQueryClient();
   const [note, setNote] = useState("");
   const [pending, startTransition] = useTransition();
   const [local, setLocal] = useState<InboxRequest["status"] | null>(null);
@@ -58,7 +58,8 @@ const RequestCard = memo(function RequestCard({ request: r, isFaculty }: { reque
       if (res.ok) {
         setLocal(accept ? "accepted" : "rejected");
         toast.success(accept ? "Accepted. The channel is ready." : "Request declined.");
-        router.refresh();
+        qc.invalidateQueries({ queryKey: ["requests"] });
+        if (accept) qc.invalidateQueries({ queryKey: ["groups-list"] });
       } else {
         toast.error(res.error);
       }
@@ -127,6 +128,7 @@ const RequestCard = memo(function RequestCard({ request: r, isFaculty }: { reque
 });
 
 function ConsultantCodeForm() {
+  const qc = useQueryClient();
   const [code, setCode] = useState("");
   const [note, setNote] = useState("");
   const [pending, startTransition] = useTransition();
@@ -141,6 +143,7 @@ function ConsultantCodeForm() {
         setCode("");
         setNote("");
         toast.success("Request sent to the group's adviser.");
+        qc.invalidateQueries({ queryKey: ["requests"] });
       } else toast.error(res.error);
     });
   }

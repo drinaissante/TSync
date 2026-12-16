@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { AiError, generateJsonWithFallback } from "@/lib/ai/gemini";
@@ -97,6 +96,6 @@ export async function applyTimetableAction(input: unknown): Promise<ApplyResult>
     if (error) return { ok: false, error: "The blocks could not be saved." };
   }
 
-  revalidatePath("/schedule");
+  // No revalidatePath: the client refreshes after the action, and realtime pushes updates.
   return { ok: true, count: blocks.length };
 }

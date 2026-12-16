@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuClipboardList as ClipboardList, LuLoaderCircle as Loader2 } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
@@ -40,7 +40,7 @@ export function InvitesList({ invites }: { invites: InviteRow[] }) {
 }
 
 const InviteCard = memo(function InviteCard({ invite: i }: { invite: InviteRow }) {
-  const router = useRouter();
+  const qc = useQueryClient();
   const [pending, startTransition] = useTransition();
 
   const now = useNow();
@@ -68,7 +68,7 @@ const InviteCard = memo(function InviteCard({ invite: i }: { invite: InviteRow }
         return;
       }
       toast.success("Invite revoked.");
-      router.refresh();
+      qc.invalidateQueries({ queryKey: ["invites"] });
     });
   }
 

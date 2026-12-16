@@ -3,6 +3,15 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.7]
+
+### Added
+- Realtime updates through Supabase Realtime (`08_realtime.sql`): channel messages, papers and view receipts, members and consultants, bookings and available slots, consultation notes, schedule availability, adviser dashboard, requests inbox, invite links, and the channels list.
+- Client-cached queries for channels, requests, invite links, and the bookings list, cached for 1–3 minutes so revisiting is instant.
+
+### Changed
+- Server actions no longer call `revalidatePath`; saves invalidate the client cache instead, so actions return without re-rendering the page inside the request.
+
 ## [0.1.6]
 
 ### Fixed

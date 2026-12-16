@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,8 +17,6 @@ export async function decideRequestAction(id: string, accept: boolean, note: str
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/requests");
-  revalidatePath("/groups");
   return { ok: true, groupId: (data as string | null) ?? null };
 }
 
@@ -36,6 +33,5 @@ export async function requestGroupByCodeAction(code: string, note: string): Prom
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/requests");
   return { ok: true, groupId: null };
 }

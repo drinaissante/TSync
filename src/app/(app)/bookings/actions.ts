@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { validateMeetingLink } from "@/lib/booking/meeting-link";
@@ -56,8 +55,6 @@ export async function bookConsultationAction(input: unknown): Promise<BookingRes
   const row = (data as { out_consultation_id: string }[] | null)?.[0];
   if (!row) return { ok: false, error: "Booking could not be saved." };
 
-  revalidatePath("/bookings");
-  revalidatePath("/schedule");
   return { ok: true, consultationId: row.out_consultation_id };
 }
 
@@ -66,8 +63,6 @@ export async function cancelConsultationAction(id: string): Promise<PlainResult>
   const supabase = await createClient();
   const { error } = await supabase.rpc("cancel_consultation", { p_id: id });
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/bookings");
-  revalidatePath("/schedule");
   return { ok: true };
 }
 

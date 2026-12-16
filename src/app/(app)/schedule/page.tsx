@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { ScheduleEditor, type AvailabilityRow, type HostedBooking } from "@/components/schedule/schedule-editor";
 import { ScheduleLoading } from "@/components/ui/skeletons";
+import { ScheduleRealtime } from "@/components/schedule/schedule-realtime";
 
 export const metadata = { title: "Schedule" };
 
@@ -14,6 +15,7 @@ export default async function SchedulePage() {
 
   return (
     <div className="grid gap-6">
+      <ScheduleRealtime userId={me.id} />
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
         <p className="text-sm text-muted">Set the weekly times students can book. Busy blocks take time out of them.</p>
