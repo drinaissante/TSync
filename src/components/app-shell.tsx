@@ -226,7 +226,7 @@ export function AppFooter() {
     <footer className="border-t border-border bg-surface mt-auto">
       <div className="mx-auto max-w-6xl px-4 py-4 pb-24 md:pb-4 flex flex-col gap-2 text-xs text-muted sm:flex-row sm:justify-between">
         <p>
-          © {new Date().getFullYear()} TSync · v{APP_VERSION} ·{" "}
+          © <span suppressHydrationWarning>{new Date().getFullYear()}</span> TSync · v{APP_VERSION} ·{" "}
           <a href="/changelog" className="underline underline-offset-2">Changelog</a>
         </p>
         <p>

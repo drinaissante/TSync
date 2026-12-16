@@ -1,11 +1,13 @@
 "use client";
 
-import { memo, useState, useTransition } from "react";
+import { memo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LuClipboardList as ClipboardList, LuLoaderCircle as Loader2 } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { ROLE_LABEL, type Role } from "@/lib/types";
+import { LocalTime } from "@/components/ui/local-time";
+import { useNow } from "@/lib/hooks/use-now";
 
 export type InviteRow = {
   id: string;
@@ -41,8 +43,8 @@ const InviteCard = memo(function InviteCard({ invite: i }: { invite: InviteRow }
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  const [now] = useState(() => Date.now());
-  const expired = new Date(i.expiresAt).getTime() <= now;
+  const now = useNow();
+  const expired = now > 0 && new Date(i.expiresAt).getTime() <= now;
   const exhausted = i.useCount >= i.maxUses;
   const status = i.revokedAt ? "Revoked" : expired ? "Expired" : exhausted ? "Limit reached" : "Active";
   const active = status === "Active";
@@ -78,7 +80,7 @@ const InviteCard = memo(function InviteCard({ invite: i }: { invite: InviteRow }
         </p>
         <p className="text-xs text-muted">
           Used {i.useCount} of {i.maxUses} · {expired ? "expired" : "expires"}{" "}
-          {new Date(i.expiresAt).toLocaleDateString()} · created {new Date(i.createdAt).toLocaleDateString()}
+          <LocalTime value={i.expiresAt} kind="date" /> · created <LocalTime value={i.createdAt} kind="date" />
         </p>
       </div>
       <div className="flex items-center gap-2">

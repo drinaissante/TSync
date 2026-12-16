@@ -7,6 +7,9 @@ import { LuCalendarClock as CalendarClock, LuClock as Clock, LuLoaderCircle as L
 import { createClient } from "@/lib/supabase/client";
 import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import { TimetableScanner } from "@/components/schedule/timetable-scanner";
+import { LocalTime } from "@/components/ui/local-time";
+
+const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", dateStyle: "medium", timeStyle: "short" };
 
 export type AvailabilityRow = {
   id: string;
@@ -269,7 +272,7 @@ const HostedList = memo(function HostedList({ items }: { items: HostedBooking[] 
       {items.map((b) => (
         <li key={b.id} className="grid gap-1 rounded-xl border border-border bg-surface p-3">
           <p className="text-sm font-medium">
-            {new Date(b.startsAt).toLocaleString([], { weekday: "short", dateStyle: "medium", timeStyle: "short" })}
+            <LocalTime value={b.startsAt} options={WHEN} />
           </p>
           <p className="truncate text-xs text-muted">{b.requesterName} · {b.groupName} · {b.durationMin} min</p>
           <p className="flex items-center gap-1 text-xs text-muted">

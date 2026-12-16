@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { LuLoaderCircle as Loader2, LuMessageSquare as MessageSquare, LuSend as Send } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { postMessageAction } from "@/app/(app)/groups/[id]/actions";
+import { LocalTime } from "@/components/ui/local-time";
+
+const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 export type ChannelMessage = {
   id: string;
@@ -72,7 +75,7 @@ const MessageBubble = memo(function MessageBubble({ message, mine }: { message: 
   return (
     <article className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}>
       <p className="text-[11px] text-muted">
-        {mine ? "You" : message.authorName} · {new Date(message.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+        {mine ? "You" : message.authorName} · <LocalTime value={message.createdAt} options={STAMP} />
       </p>
       <p className={`max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3 py-2 text-sm ${mine ? "bg-accent text-accent-fg" : "bg-surface-2"}`}>
         {message.body}

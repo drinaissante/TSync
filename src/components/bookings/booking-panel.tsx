@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { bookConsultationAction } from "@/app/(app)/bookings/actions";
 import type { GroupOption } from "@/lib/booking/types";
 import { ROLE_LABEL, type Role } from "@/lib/types";
-import { viewerTimeZone } from "@/lib/booking/format";
+import { LocalTimeZone } from "@/components/ui/local-time";
 
 type Host = { host_id: string; host_name: string; host_role: Role; is_team: boolean };
 
@@ -126,7 +126,7 @@ export function BookingPanel({ groups }: { groups: GroupOption[] }) {
           </select>
         </Field>
         <Field label="Timezone">
-          <p className="h-11 rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-sm text-muted">{viewerTimeZone()}</p>
+          <p className="h-11 rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-sm text-muted"><LocalTimeZone /></p>
         </Field>
       </div>
 

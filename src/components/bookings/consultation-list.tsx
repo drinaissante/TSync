@@ -7,10 +7,13 @@ import { toast } from "sonner";
 import { LuCalendarDays as CalendarDays, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuVideo as Video } from "react-icons/lu";
 import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import type { ConsultationItem } from "@/lib/booking/types";
-import { formatWhen } from "@/lib/booking/format";
+import { LocalTime } from "@/components/ui/local-time";
+import { useNow } from "@/lib/hooks/use-now";
+
+const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", dateStyle: "medium", timeStyle: "short" };
 
 export function ConsultationList({ items, viewerId }: { items: ConsultationItem[]; viewerId: string }) {
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const { upcoming, past } = useMemo(() => {
     const up: ConsultationItem[] = [];
     const pa: ConsultationItem[] = [];
@@ -64,9 +67,9 @@ const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; view
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [cancelled, setCancelled] = useState(item.status === "cancelled");
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const isHost = item.hostId === viewerId;
-  const canCancel = !cancelled && new Date(item.startsAt).getTime() > now;
+  const canCancel = now > 0 && !cancelled && new Date(item.startsAt).getTime() > now;
 
   function cancel() {
     if (!window.confirm("Cancel this consultation? The slot will be released.")) return;
@@ -84,7 +87,9 @@ const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; view
     <li className={`grid gap-2 rounded-xl border border-border bg-surface p-3 ${cancelled ? "opacity-60" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className={`text-sm font-medium ${cancelled ? "line-through" : ""}`}>{formatWhen(item.startsAt)}</p>
+          <p className={`text-sm font-medium ${cancelled ? "line-through" : ""}`}>
+            <LocalTime value={item.startsAt} options={WHEN} />
+          </p>
           <p className="truncate text-xs text-muted">
             {item.groupName} · with {item.hostName} {isHost ? "(you host)" : ""}
           </p>

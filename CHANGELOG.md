@@ -3,6 +3,12 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.3]
+
+### Fixed
+- Hydration mismatch caused by the CSP nonce being hidden by the browser on the inline theme script. The theme bootstrap is now a static external script (`public/theme-init.js`).
+- Server/client date differences: timestamps render through `<LocalTime>` (UTC first, local after mount), and time-dependent checks use `useNow()`.
+
 ## [0.1.2]
 
 ### Security

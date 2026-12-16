@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { Providers } from "@/components/providers";
-import { themeInitScript } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: { default: "TSync", template: "%s · TSync" },
@@ -19,9 +18,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        <Script id="theme-init" strategy="beforeInteractive">
-          {themeInitScript}
-        </Script>
+        {/* External same-origin script: allowed by script-src 'self' without a nonce, so no inline tag. */}
+        <Script src="/theme-init.js" strategy="beforeInteractive" />
         <Providers>{children}</Providers>
       </body>
     </html>

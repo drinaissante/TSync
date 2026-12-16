@@ -5,6 +5,9 @@ import { memo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LuActivity as Activity, LuCalendarDays as CalendarDays, LuClock as Clock, LuEye as Eye, LuEyeOff as EyeOff, LuFolderOpen as FolderOpen, LuUsers as Users } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
+import { LocalTime } from "@/components/ui/local-time";
+
+const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 type QueueItem = {
   groupId: string;
@@ -138,7 +141,7 @@ const QueueRow = memo(function QueueRow({ item }: { item: QueueItem }) {
       <div className="min-w-0">
         <p className="truncate font-medium">{item.groupName}</p>
         <p className="text-xs text-muted">
-          Version {item.versionNo} · submitted {new Date(item.submittedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+          Version {item.versionNo} · submitted <LocalTime value={item.submittedAt} options={STAMP} />
         </p>
         <span
           className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
@@ -146,9 +149,13 @@ const QueueRow = memo(function QueueRow({ item }: { item: QueueItem }) {
           }`}
         >
           {viewed ? <Eye className="size-3" /> : <EyeOff className="size-3" />}
-          {viewed
-            ? `Viewed by ${item.viewerName ?? "adviser"} · ${new Date(item.firstView as string).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
-            : "Unreviewed"}
+          {viewed ? (
+            <>
+              Viewed by {item.viewerName ?? "adviser"} · <LocalTime value={item.firstView as string} options={STAMP} />
+            </>
+          ) : (
+            "Unreviewed"
+          )}
         </span>
       </div>
       <Link

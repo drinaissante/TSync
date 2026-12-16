@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LuCheck as Check, LuInbox as Inbox, LuLoaderCircle as Loader2, LuX as X } from "react-icons/lu";
 import { decideRequestAction, requestGroupByCodeAction } from "@/app/(app)/requests/actions";
+import { LocalTime } from "@/components/ui/local-time";
+
+const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 export type InboxRequest = {
   id: string;
@@ -84,7 +87,7 @@ const RequestCard = memo(function RequestCard({ request: r, isFaculty }: { reque
       {r.members.length > 0 && <p className="text-xs text-muted">Members: {r.members.join(", ")}</p>}
       {r.decisionNote && <p className="text-xs text-muted">Note: {r.decisionNote}</p>}
 
-      <p className="text-[11px] text-muted">{new Date(r.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</p>
+      <p className="text-[11px] text-muted"><LocalTime value={r.createdAt} options={STAMP} /></p>
 
       {isFaculty && status === "pending" && (
         <div className="grid gap-2 border-t border-border pt-3">

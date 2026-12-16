@@ -8,7 +8,11 @@ import { LuArrowLeft as ArrowLeft, LuCalendarClock as CalendarClock, LuLoaderCir
 import { createClient } from "@/lib/supabase/client";
 import { addConsultationNoteAction, cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import type { ConsultationItem } from "@/lib/booking/types";
-import { formatWhen } from "@/lib/booking/format";
+import { LocalTime } from "@/components/ui/local-time";
+import { useNow } from "@/lib/hooks/use-now";
+
+const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", dateStyle: "medium", timeStyle: "short" };
+const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 export type NoteItem = { id: string; body: string; createdAt: string; authorId: string; authorName: string };
 
@@ -22,8 +26,8 @@ type Props = {
 export function ConsultationDetail({ item, viewerId, initialNotes, isInternalPage }: Props) {
   const [cancelled, setCancelled] = useState(item.status === "cancelled");
   const [cancelling, setCancelling] = useState(false);
-  const [now] = useState(() => Date.now());
-  const isUpcoming = new Date(item.startsAt).getTime() > now;
+  const now = useNow();
+  const isUpcoming = now > 0 && new Date(item.startsAt).getTime() > now;
   const canCancel = !cancelled && isUpcoming;
 
   async function cancel() {
@@ -54,7 +58,7 @@ export function ConsultationDetail({ item, viewerId, initialNotes, isInternalPag
         <dl className="grid gap-3 text-sm">
           <div className="flex items-center gap-2">
             <CalendarClock className="size-4 text-muted" />
-            <dd>{formatWhen(item.startsAt)} · {item.durationMin} min</dd>
+            <dd><LocalTime value={item.startsAt} options={WHEN} /> · {item.durationMin} min</dd>
           </div>
           <div className="flex items-start gap-2">
             {item.mode === "face_to_face" ? <MapPin className="mt-0.5 size-4 text-muted" /> : <Video className="mt-0.5 size-4 text-muted" />}
@@ -153,7 +157,7 @@ const NotesThread = memo(function NotesThread({
         {notes.map((n) => (
           <article key={n.id} className={`flex flex-col gap-1 ${n.authorId === viewerId ? "items-end" : "items-start"}`}>
             <p className="text-[11px] text-muted">
-              {n.authorId === viewerId ? "You" : n.authorName} · {new Date(n.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+              {n.authorId === viewerId ? "You" : n.authorName} · <LocalTime value={n.createdAt} options={STAMP} />
             </p>
             <p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${n.authorId === viewerId ? "bg-accent text-accent-fg" : "bg-surface-2"}`}>
               {n.body}

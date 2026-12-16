@@ -7,6 +7,9 @@ import { LuExternalLink as ExternalLink, LuFileText as FileText, LuLink2 as Link
 import { createClient } from "@/lib/supabase/client";
 import { addPaperVersionAction } from "@/app/(app)/groups/[id]/actions";
 import { PAPER_TYPES, validatePaperFile, validatePaperLink } from "@/lib/validation/paper";
+import { LocalTime } from "@/components/ui/local-time";
+
+const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 export type PaperVersion = {
   id: string;
@@ -97,7 +100,7 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
               <>
                 <p className="truncate font-medium">
                   {latest.kind === "file" ? <FileText className="mr-1 inline size-4" /> : <Link2 className="mr-1 inline size-4" />}
-                  Version {latest.versionNo} · {new Date(latest.createdAt).toLocaleDateString()}
+                  Version {latest.versionNo} · <LocalTime value={latest.createdAt} kind="date" />
                 </p>
                 {latest.notes && <p className="text-xs text-muted line-clamp-2">{latest.notes}</p>}
                 {latest.submittedAt ? (
@@ -169,7 +172,7 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
                 v{v.versionNo} · {v.kind === "file" ? "File" : "Link"} · {v.uploadedBy}
                 {v.notes && <span className="text-muted"> — {v.notes}</span>}
               </span>
-              <span className="shrink-0 text-xs text-muted">{new Date(v.createdAt).toLocaleDateString()}</span>
+              <span className="shrink-0 text-xs text-muted"><LocalTime value={v.createdAt} kind="date" /></span>
             </li>
           ))}
         </ol>
@@ -194,7 +197,7 @@ function StatusBadge({ status }: { status: ReturnType<typeof viewStatus> | null 
   }
   return (
     <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">
-      <Eye className="size-3" /> Viewed by {status.name} · {new Date(status.at).toLocaleString()}
+      <Eye className="size-3" /> Viewed by {status.name} · <LocalTime value={status.at} options={STAMP} />
     </span>
   );
 }
