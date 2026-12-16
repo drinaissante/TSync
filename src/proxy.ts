@@ -14,9 +14,9 @@ function supabaseOrigins(): string[] {
 }
 
 /**
- * Strict CSP with a per-request nonce. Next.js reads the nonce from this header and adds it to
- * the scripts it emits. 'strict-dynamic' lets those trusted scripts load hCaptcha's loader.
- * Styles keep 'unsafe-inline' because the hCaptcha widget sets inline style attributes.
+ * Strict CSP with a per-request nonce for scripts. Next.js reads the nonce from this header and
+ * adds it to the scripts it emits. 'strict-dynamic' lets those trusted scripts load hCaptcha's
+ * loader. Styles intentionally allow 'unsafe-inline' without a nonce (see style-src below).
  */
 function buildCsp(nonce: string, isDev: boolean): string {
   const connect = [
@@ -31,7 +31,9 @@ function buildCsp(nonce: string, isDev: boolean): string {
   const directives = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""} https://js.hcaptcha.com https://hcaptcha.com https://*.hcaptcha.com`,
-    `style-src 'self' 'unsafe-inline' 'nonce-${nonce}' https://newassets.hcaptcha.com`,
+    // No nonce here: a nonce would make browsers ignore 'unsafe-inline', blocking the inline
+    // style attributes used by the Next.js dev overlay and the hCaptcha widget.
+    "style-src 'self' 'unsafe-inline' https://newassets.hcaptcha.com",
     "img-src 'self' blob: data:",
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,

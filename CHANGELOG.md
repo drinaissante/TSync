@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.5]
+
+### Fixed
+- CSP blocked inline styles because `style-src` carried both a nonce and `'unsafe-inline'`; browsers ignore `'unsafe-inline'` when a nonce is present. Removed the nonce from `style-src`, keeping scripts strictly nonce-based.
+
 ## [0.1.4]
 
 ### Fixed

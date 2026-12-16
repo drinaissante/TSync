@@ -110,7 +110,7 @@ Pages and navigation feel instant because every route returns its static frame f
 Every response carries a strict, nonce-based CSP built in `src/proxy.ts`:
 
 - **Scripts:** `'self' 'nonce-{random}' 'strict-dynamic'`, plus hCaptcha's loader hosts. Next.js reads the nonce from the request CSP header and adds it to its own scripts; trusted scripts may load hCaptcha's widget. `'unsafe-eval'` is added only in development.
-- **Styles:** `'self' 'unsafe-inline'` and hCaptcha assets. Inline styles stay allowed because the hCaptcha widget sets style attributes; inline script is never allowed outside the nonce.
+- **Styles:** `'self' 'unsafe-inline'` and hCaptcha assets, with **no nonce**. A nonce in `style-src` makes browsers ignore `'unsafe-inline'`, which blocks the inline style attributes set by the Next.js dev overlay and the hCaptcha widget. Inline script is never allowed outside the nonce.
 - **Connections:** self, the Supabase project (https and wss) and hCaptcha verification origins.
 - **Frames:** only hCaptcha assets. `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, and `upgrade-insecure-requests` in production.
 - All pages render dynamically (`await connection()`) so each response can carry a fresh nonce. Static prerendering would freeze scripts without a matching nonce.
