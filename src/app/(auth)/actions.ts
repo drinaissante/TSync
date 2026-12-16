@@ -45,6 +45,11 @@ function mapCaptchaError(error: AuthErr): string | null {
   return null;
 }
 
+/** fetch failed / status 0 means the request never reached Supabase. */
+function isNetworkError(error: AuthErr): boolean {
+  return error.status === 0 || /fetch failed|network|timed? ?out|abort|econnreset|enotfound/i.test(error.message ?? "");
+}
+
 function mapRateLimitError(error: AuthErr): string | null {
   if (error.code === "over_request_rate_limit" || error.status === 429 || /rate limit/i.test(error.message)) {
     return "Too many attempts. Wait a minute and try again.";
@@ -86,6 +91,9 @@ export async function signUpAction(_prev: AuthState, formData: FormData): Promis
   });
   if (error) {
     logAuthError("signUp", error);
+    if (isNetworkError(error)) {
+      return { status: "error", message: "Could not reach the sign-up service. Check your internet connection and try again." };
+    }
     const message = mapCaptchaError(error) ?? mapRateLimitError(error);
     if (message) return { status: "error", message };
     return { status: "error", message: error.message || "Sign up failed. Please try again." };
@@ -111,6 +119,9 @@ export async function signInAction(_prev: AuthState, formData: FormData): Promis
   });
   if (error) {
     logAuthError("signIn", error);
+    if (isNetworkError(error)) {
+      return { status: "error", message: "Could not reach the sign-in service. Check your internet connection and try again." };
+    }
     if (error.code === "email_not_confirmed" || /not confirmed/i.test(error.message)) {
       return { status: "unconfirmed", email: email.data, message: "Confirm your email before signing in." };
     }
@@ -135,7 +146,13 @@ export async function resendConfirmationAction(_prev: AuthState, formData: FormD
     email: email.data,
     options: { emailRedirectTo: `${await origin()}/auth/confirm` },
   });
-  if (error) return { status: "error", message: "Could not resend the confirmation email. Try again in a minute." };
+  if (error) {
+    logAuthError("resend", error);
+    if (isNetworkError(error)) {
+      return { status: "error", message: "Could not reach the email service. Check your internet connection and try again." };
+    }
+    return { status: "error", message: "Could not resend the confirmation email. Try again in a minute." };
+  }
   return { status: "check_email", email: email.data };
 }
 

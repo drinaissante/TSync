@@ -3,6 +3,12 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.1.10]
+
+### Fixed
+- Sign-in failures caused by dropped network requests (for example while a tab is backgrounded) now say "Could not reach the sign-in service. Check your internet connection and try again." instead of a generic failure. Sign-up and resend get the same connectivity message.
+- Server-side Supabase requests are bounded by a 20-second timeout so a stalled connection fails cleanly.
+
 ## [0.1.9]
 
 ### Added
