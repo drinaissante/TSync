@@ -54,7 +54,7 @@ function InviteError({ message }: { message: string }) {
     <div className="min-h-dvh grid place-items-center px-4">
       <div className="max-w-md w-full rounded-2xl border border-border bg-surface p-6 text-center grid gap-3">
         <AlertTriangle className="size-10 mx-auto text-warning" />
-        <h1 className="font-semibold text-lg">Invite unavailable</h1>
+        <h1 className="font-serif text-lg font-medium">Invite unavailable</h1>
         <p className="text-sm text-muted">{message}</p>
         <a href="/login" className="text-accent underline underline-offset-2 text-sm">Go to sign in</a>
       </div>

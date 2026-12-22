@@ -13,8 +13,8 @@ export default async function GroupsPage() {
   return (
     <div className="grid gap-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Channels</h1>
-        <p className="text-sm text-muted">Thesis groups you can access.</p>
+        <h1 className="text-3xl font-medium">Channels</h1>
+        <p className="mt-1 text-sm text-muted">Thesis groups you can access.</p>
       </header>
       <GroupsLive />
     </div>

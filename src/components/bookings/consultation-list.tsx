@@ -4,7 +4,7 @@ import Link from "next/link";
 import { memo, useMemo, useState, useTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { LuCalendarDays as CalendarDays, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuVideo as Video } from "react-icons/lu";
+import { LuLoaderCircle as Loader2, LuMapPin as MapPin, LuVideo as Video } from "react-icons/lu";
 import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import type { ConsultationItem } from "@/lib/booking/types";
 import { LocalTime } from "@/components/ui/local-time";
@@ -29,7 +29,6 @@ export function ConsultationList({ items, viewerId }: { items: ConsultationItem[
   if (items.length === 0) {
     return (
       <div className="grid place-items-center gap-2 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
-        <CalendarDays className="size-8" />
         <p>No consultations yet.</p>
       </div>
     );
@@ -57,7 +56,7 @@ function Section({ title, empty, children }: { title: string; empty?: string; ch
   const count = Array.isArray(children) ? children.length : children ? 1 : 0;
   return (
     <section className="grid gap-2">
-      <h3 className="text-xs font-medium uppercase tracking-wide text-muted">{title}</h3>
+      <h3 className="text-sm font-medium text-muted">{title}</h3>
       {count === 0 && empty ? <p className="text-sm text-muted">{empty}</p> : <ul className="grid gap-2">{children}</ul>}
     </section>
   );
@@ -95,7 +94,7 @@ const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; view
             {item.groupName} · with {item.hostName} {isHost ? "(you host)" : ""}
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">
+        <span className="shrink-0 font-mono text-[11px] text-muted">
           {cancelled ? "Cancelled" : `${item.durationMin} min`}
         </span>
       </div>

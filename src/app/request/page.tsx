@@ -11,12 +11,12 @@ export default function RequestPage() {
   return (
     <div className="min-h-dvh px-4 py-10">
       <div className="mx-auto w-full max-w-2xl">
-        <Link href="/" className="mb-6 flex items-center gap-2 font-semibold">
-          <span className="grid size-8 place-items-center rounded-lg bg-accent text-sm text-accent-fg">T</span>
-          TSync
+        <Link href="/" className="mb-7 inline-flex items-baseline gap-2">
+          <span className="font-serif text-2xl font-medium tracking-tight">TSync</span>
+          <span className="text-xs text-muted">Thesis workspace</span>
         </Link>
-        <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-8">
-          <h1 className="text-2xl font-semibold tracking-tight">Request a faculty adviser</h1>
+        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8">
+          <h1 className="text-2xl font-medium tracking-tight">Request a faculty adviser</h1>
           <p className="mt-1 text-sm text-muted">
             Pick an adviser who is accepting requests, then describe your thesis group. Once they accept, your group channel
             is created and your leader receives an invite.

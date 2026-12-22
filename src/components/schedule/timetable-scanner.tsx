@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { LuLoaderCircle as Loader2, LuPlus as Plus, LuScanLine as ScanLine, LuSparkles as Sparkles, LuTrash2 as Trash2, LuUpload as Upload } from "react-icons/lu";
+import { LuLoaderCircle as Loader2, LuPlus as Plus, LuScanLine as ScanLine, LuTrash2 as Trash2, LuUpload as Upload } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { TIMETABLE_MAX_BYTES, TIMETABLE_MIME, type ScannedBlock } from "@/lib/ai/timetable";
 import { applyTimetableAction, scanTimetableAction } from "@/app/(app)/schedule/scan-actions";
@@ -93,11 +93,9 @@ export function TimetableScanner({ userId }: { userId: string }) {
 
   return (
     <section className="grid gap-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <ScanLine className="size-4" /> Timetable scanner
-      </h2>
+      <h2 className="text-sm font-medium">Timetable scanner</h2>
       <p className="text-xs text-muted">
-        Upload a photo or PDF of your timetable. Nothing is sent to the AI until you click Scan. Review the results before they are saved as busy time.
+        Upload a photo or PDF of your timetable. Nothing leaves your browser until you click Scan timetable; review the blocks before they are saved as busy time.
       </p>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -117,15 +115,15 @@ export function TimetableScanner({ userId }: { userId: string }) {
           disabled={!file || busy}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-50"
         >
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-          {stage === "uploading" ? "Uploading…" : stage === "scanning" ? "Scanning…" : "Scan with AI"}
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <ScanLine className="size-4" />}
+          {stage === "uploading" ? "Uploading…" : stage === "scanning" ? "Scanning timetable…" : "Scan timetable"}
         </button>
       </div>
 
       {stage === "review" && (
         <div className="grid gap-3">
           <p className="text-xs text-muted">
-            Found {blocks.length} block{blocks.length === 1 ? "" : "s"} · model {model}
+            Found {blocks.length} block{blocks.length === 1 ? "" : "s"} · <span className="font-mono">{model}</span>
             {notes && <span> · {notes}</span>}
           </p>
 

@@ -8,7 +8,7 @@ export default async function NotFound() {
     <div className="min-h-dvh grid place-items-center px-4">
       <div className="grid gap-3 rounded-2xl border border-border bg-surface p-8 text-center">
         <p className="text-sm text-muted">404</p>
-        <h1 className="text-xl font-semibold">Page not found</h1>
+        <h1 className="text-xl font-medium">Page not found</h1>
         <Link href="/" className="text-sm font-medium text-accent underline underline-offset-2">
           Back to TSync
         </Link>

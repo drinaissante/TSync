@@ -73,11 +73,19 @@ Storage buckets: `papers` (private, one folder per group) and `timetables` (priv
 - Above `md`, a sidebar replaces the dock.
 - Primary items come from the first three entries of each role's list in `src/lib/nav.ts`.
 
+## Visual direction
+
+The interface takes its character from the reading room and the marked-up manuscript: warm-paper neutrals, ink-blue (or theme) accents, serif page and paper titles, sans UI text, and mono version/timestamp/receipt stamps. A 2px margin rule marks document-related blocks (pinned paper, review receipts). Chrome (navigation, buttons, cards) stays quiet; the moments are the pinned-paper folio and the dashboard figures.
+
+- **Typography:** Source Serif 4 for `h1` and paper/document titles; Instrument Sans for UI; JetBrains Mono for versions, times and codes. All three are self-hosted via `@fontsource/*` imports in `src/app/layout.tsx` (no external font request; CSP `font-src 'self'` holds).
+- **Copy:** sentence case, no uppercase tracked eyebrows, no greeting headlines. Section labels are plain muted text. Status is a dot plus text, not a tinted pill.
+- **Numbers:** `tabular-nums`; dates and receipt lines use the shared `<LocalTime>` component.
+
 ## Theme system
 
 Themes are defined as CSS custom properties in `src/app/globals.css`:
 
-- Presets: `light` (default), `dark`, `pink`, `green`.
+- Presets: `light` (default, warm paper + ink blue), `dark` (indigo-violet graphite with lavender accent), `pink` (neutral warm surfaces + rose accent), `green` (neutral surfaces + forest accent). The theme color lives in the accent, not in full-page washes.
 - Each preset sets the same set of variables: `--bg`, `--surface`, `--surface-2`, `--fg`, `--muted`, `--accent`, `--accent-fg`, `--border`, `--ring`, `--danger`, `--success`, `--warning`.
 - Tailwind maps these in `@theme inline`, so classes like `bg-surface` and `text-accent` follow the active theme.
 - The choice is saved in `localStorage` and applied before hydration by `public/theme-init.js`, loaded with a plain `<script src="/theme-init.js" />` as the first element in `<body>`. It is an external same-origin script, so it needs no nonce and React never compares an inline tag. Do not switch it to `next/script` with `beforeInteractive`: that emits an inline loader carrying the CSP nonce, which browsers strip before hydration. The script's theme list must match `THEMES` in `src/lib/theme.ts`.
@@ -110,6 +118,7 @@ Pages and navigation feel instant because every route returns its static frame f
 
 Every response carries a strict, nonce-based CSP built in `src/proxy.ts`:
 
+- **Fonts:** `font-src 'self'` only; fonts are bundled from `@fontsource`.
 - **Scripts:** `'self' 'nonce-{random}' 'strict-dynamic'`, plus hCaptcha's loader hosts. Next.js reads the nonce from the request CSP header and adds it to its own scripts; trusted scripts may load hCaptcha's widget. `'unsafe-eval'` is added only in development.
 - **Styles:** `'self' 'unsafe-inline'` and hCaptcha assets, with **no nonce**. A nonce in `style-src` makes browsers ignore `'unsafe-inline'`, which blocks the inline style attributes set by the Next.js dev overlay and the hCaptcha widget. Inline script is never allowed outside the nonce.
 - **Connections:** self, the Supabase project (https and wss) and hCaptcha verification origins.

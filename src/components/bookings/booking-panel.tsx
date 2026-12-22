@@ -144,7 +144,7 @@ export function BookingPanel({ groups }: { groups: GroupOption[] }) {
             <option value={60}>60 minutes</option>
           </select>
         </Field>
-        <Field label="Timezone">
+        <Field label="Time zone">
           <p className="h-11 rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-sm text-muted"><LocalTimeZone /></p>
         </Field>
       </div>
@@ -172,7 +172,7 @@ export function BookingPanel({ groups }: { groups: GroupOption[] }) {
                       key={t}
                       aria-pressed={active}
                       onClick={() => setSlot(t)}
-                      className={`h-9 rounded-lg border px-3 text-sm ${active ? "border-accent bg-accent text-accent-fg" : "border-border hover:bg-surface-2"}`}
+                      className={`h-9 rounded-lg border px-3 text-sm transition-colors ${active ? "border-accent bg-accent text-accent-fg" : "border-border hover:bg-surface-2"}`}
                     >
                       {label}
                     </button>
@@ -245,6 +245,19 @@ export function BookingPanel({ groups }: { groups: GroupOption[] }) {
         )}
       </fieldset>
 
+      {!canSubmit && !pending && (
+        <p className="text-xs text-muted">
+          {!hostId
+            ? "Pick a host to see free times."
+            : !slot
+              ? "Pick a free time."
+              : mode === "face_to_face"
+                ? "Enter a room or location."
+                : onlineChoice === "paste"
+                  ? "Paste a Google Meet or Microsoft Teams link."
+                  : "Choose how the meeting link is provided."}
+        </p>
+      )}
       <button
         type="submit"
         disabled={!canSubmit || pending}
@@ -270,7 +283,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function HostGroup({ title, hosts, selected, onPick }: { title: string; hosts: Host[]; selected: string; onPick: (id: string) => void }) {
   return (
     <div className="grid gap-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">{title}</p>
+      <p className="text-sm font-medium text-muted">{title}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {hosts.map((h) => {
           const active = selected === h.host_id;
@@ -280,15 +293,15 @@ function HostGroup({ title, hosts, selected, onPick }: { title: string; hosts: H
               key={h.host_id}
               aria-pressed={active}
               onClick={() => onPick(h.host_id)}
-              className={`flex items-center justify-between gap-2 rounded-xl border p-3 text-left ${
-                active ? "border-accent ring-2 ring-accent" : "border-border hover:bg-surface-2"
+              className={`flex items-center justify-between gap-2 rounded-xl border p-3 text-left transition-colors ${
+                active ? "border-accent ring-1 ring-accent" : "border-border hover:bg-surface-2"
               } ${h.is_team ? "bg-surface-2/60" : ""}`}
             >
               <span className="min-w-0">
                 <span className="block truncate font-medium">{h.host_name}</span>
                 <span className="block text-xs text-muted">{ROLE_LABEL[h.host_role]}</span>
               </span>
-              {h.is_team && <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-medium text-accent">Team</span>}
+              {h.is_team && <span className="shrink-0 text-xs font-medium text-accent">Team</span>}
             </button>
           );
         })}
@@ -303,7 +316,7 @@ function OptionCard({ active, onClick, title, body }: { active: boolean; onClick
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`grid gap-1 rounded-xl border p-3 text-left ${active ? "border-accent ring-2 ring-accent" : "border-border hover:bg-surface-2"}`}
+      className={`grid gap-1 rounded-xl border p-3 text-left transition-colors ${active ? "border-accent ring-1 ring-accent" : "border-border hover:bg-surface-2"}`}
     >
       <span className="text-sm font-medium">{title}</span>
       <span className="text-xs text-muted">{body}</span>

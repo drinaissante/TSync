@@ -14,8 +14,8 @@ export default async function RequestsPage() {
   return (
     <div className="grid gap-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Requests</h1>
-        <p className="text-sm text-muted">
+        <h1 className="text-3xl font-medium">Requests</h1>
+        <p className="mt-1 text-sm text-muted">
           {isFaculty ? "Requests sent to you by students and consultants." : "Requests you have sent to advisers."}
         </p>
       </header>

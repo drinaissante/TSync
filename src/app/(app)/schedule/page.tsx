@@ -17,8 +17,8 @@ export default async function SchedulePage() {
     <div className="grid gap-6">
       <ScheduleRealtime userId={me.id} />
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Schedule</h1>
-        <p className="text-sm text-muted">Set the weekly times students can book. Busy blocks take time out of them.</p>
+        <h1 className="text-3xl font-medium">Schedule</h1>
+        <p className="mt-1 text-sm text-muted">Set the weekly times students can book. Busy blocks take time out of them.</p>
       </header>
       <Suspense fallback={<ScheduleLoading />}>
         <ScheduleLoader userId={me.id} />

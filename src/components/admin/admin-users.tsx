@@ -99,8 +99,8 @@ const UserRow = memo(function UserRow({ user, isSelf }: { user: AdminUser; isSel
           {user.memberships.map((m) => (
             <span
               key={`${m.group_id}-${m.relation}`}
-              className={`rounded-full px-2 py-0.5 text-[11px] ${
-                m.status === "pending" ? "border border-dashed border-border text-muted" : "bg-surface-2"
+              className={`rounded-md px-1.5 py-0.5 text-[11px] ${
+                m.status === "pending" ? "border border-dashed border-border text-muted" : "bg-surface-2 text-muted"
               }`}
             >
               {m.group_name} · {RELATION_LABEL[m.relation]}
@@ -117,7 +117,7 @@ const UserRow = memo(function UserRow({ user, isSelf }: { user: AdminUser; isSel
           value={role}
           disabled={isSelf || pending}
           onChange={(e) => setRole(e.target.value as Role)}
-          className="h-9 rounded-lg border border-border bg-surface px-2 text-sm disabled:opacity-60"
+          className="h-10 rounded-lg border border-border bg-surface px-2 text-sm disabled:opacity-60"
         >
           {ROLES.map((r) => (
             <option key={r} value={r}>
@@ -128,7 +128,7 @@ const UserRow = memo(function UserRow({ user, isSelf }: { user: AdminUser; isSel
         <button
           onClick={save}
           disabled={!dirty || pending || isSelf}
-          className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-40"
+          className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-40"
         >
           {pending && <Loader2 className="size-4 animate-spin" />} Save
         </button>

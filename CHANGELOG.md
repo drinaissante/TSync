@@ -3,6 +3,19 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.2.0]
+
+### Changed
+- Visual direction reset to a manuscript / reading-room style: Source Serif 4 titles, Instrument Sans UI, JetBrains Mono for versions, codes and times (self-hosted via `@fontsource`).
+- Retuned all theme presets: warm-paper light with ink-blue accent, indigo-violet dark with lavender accent, neutral pink and green themes with accent-only color. Removed theme washes from app surfaces.
+- Replaced the "T" tile with a serif TSync wordmark; quieter sidebar/dock active states; compact footer.
+- Home page now shows a flat, minimal product preview of a group channel (pinned-paper folio, thread, members, review receipt) instead of generic icon feature cards.
+- Dashboard: context heading "This week", icon-free metric cards led by Pending unreviewed and Review turnaround, quiet dot status lines instead of pills.
+- Channel: pinned paper became a manuscript folio with margin rule and mono version stamp; members and quick actions use plain labels instead of tinted pills.
+- Removed uppercase tracked labels and greeting copy across all pages; sentence-case section headings; consistent control heights; disabled booking submit explains what is missing.
+- Replaced the Sparkles "Scan with AI" icon with the scanner icon and "Scan timetable" wording.
+- Removed decorative hover translation on list chevrons.
+
 ## [0.1.11]
 
 ### Changed

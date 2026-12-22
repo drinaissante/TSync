@@ -3,7 +3,7 @@
 import { memo, useTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { LuClipboardList as ClipboardList, LuLoaderCircle as Loader2 } from "react-icons/lu";
+import { LuLoaderCircle as Loader2 } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { ROLE_LABEL, type Role } from "@/lib/types";
 import { LocalTime } from "@/components/ui/local-time";
@@ -25,8 +25,8 @@ export function InvitesList({ invites }: { invites: InviteRow[] }) {
   if (invites.length === 0) {
     return (
       <div className="grid place-items-center gap-2 rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted">
-        <ClipboardList className="size-8" />
-        <p>No invite links yet. Create one from a group channel.</p>
+        <p className="font-serif text-lg font-medium text-fg">No invite links yet</p>
+        <p>Create one from a group channel.</p>
       </div>
     );
   }
@@ -79,23 +79,20 @@ const InviteCard = memo(function InviteCard({ invite: i }: { invite: InviteRow }
           {i.groupName} · {roleLabel}
         </p>
         <p className="text-xs text-muted">
-          Used {i.useCount} of {i.maxUses} · {expired ? "expired" : "expires"}{" "}
-          <LocalTime value={i.expiresAt} kind="date" /> · created <LocalTime value={i.createdAt} kind="date" />
+          Used <span className="font-mono">{i.useCount}</span> of <span className="font-mono">{i.maxUses}</span> ·{" "}
+          {expired ? "expired" : "expires"} <LocalTime value={i.expiresAt} kind="date" /> · created{" "}
+          <LocalTime value={i.createdAt} kind="date" />
         </p>
       </div>
-      <div className="flex items-center gap-2">
-        <span
-          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-            active ? "bg-success/15 text-success" : "bg-surface-2 text-muted"
-          }`}
-        >
-          {status}
+      <div className="flex items-center gap-3">
+        <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${active ? "text-success" : "text-muted"}`}>
+          <span className="size-1.5 rounded-full bg-current" /> {status}
         </span>
         {active && (
           <button
             onClick={revoke}
             disabled={pending}
-            className="inline-flex h-8 items-center gap-2 rounded-lg border border-danger/40 px-3 text-xs font-medium text-danger disabled:opacity-60"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-danger/40 px-3 text-xs font-medium text-danger hover:bg-surface-2 transition-colors disabled:opacity-60"
           >
             {pending && <Loader2 className="size-3 animate-spin" />} Revoke
           </button>

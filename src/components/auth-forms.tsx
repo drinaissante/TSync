@@ -101,7 +101,7 @@ function SignupForm({ next, inviteRole }: { next: string; inviteRole?: string })
     return (
       <div role="status" className="grid place-items-center text-center gap-3 rounded-xl border border-border bg-surface-2 p-6">
         <MailCheck className="size-10 text-accent" />
-        <h2 className="font-semibold">Confirm your email to continue</h2>
+        <h2 className="font-serif text-xl font-medium">Confirm your email to continue</h2>
         <p className="text-sm text-muted">
           We sent a confirmation link to <strong className="text-fg">{state.email}</strong>.
           You must click it before you can sign in.

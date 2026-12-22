@@ -4,7 +4,7 @@ import Link from "next/link";
 import { memo, type ReactNode, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
-import { LuActivity as Activity, LuCalendarDays as CalendarDays, LuClock as Clock, LuEye as Eye, LuEyeOff as EyeOff, LuFolderOpen as FolderOpen, LuUsers as Users } from "react-icons/lu";
+import { LuFolderOpen as FolderOpen } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { LocalTime } from "@/components/ui/local-time";
 
@@ -29,7 +29,7 @@ type Stats = {
 
 const STATS_KEY = ["adviser-dashboard"] as const;
 
-export function DashboardView({ profileId, name, toggle }: { profileId: string; name: string; toggle: ReactNode }) {
+export function DashboardView({ profileId, toggle }: { profileId: string; toggle: ReactNode }) {
   const qc = useQueryClient();
   const { data, isError } = useQuery({
     queryKey: STATS_KEY,
@@ -59,8 +59,8 @@ export function DashboardView({ profileId, name, toggle }: { profileId: string; 
     <div className="grid gap-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted">Dashboard</p>
-          <h1 className="text-2xl font-semibold tracking-tight">Welcome, {name}</h1>
+          <p className="text-sm text-muted">Adviser dashboard</p>
+          <h1 className="mt-1 text-3xl font-medium">This week</h1>
         </div>
         {toggle}
       </header>
@@ -73,32 +73,25 @@ export function DashboardView({ profileId, name, toggle }: { profileId: string; 
 
       <section aria-label="Key metrics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {!data ? (
-          Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton h-28" />)
+          Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton h-32" />)
         ) : (
           <>
-            <MetricCard icon={Users} label="Active groups" value={String(data.activeGroups)} />
-            <MetricCard icon={CalendarDays} label="Consultations this week" value={String(data.consultationsThisWeek)} />
+            <MetricCard label="Pending unreviewed" value={String(data.pendingUnreviewed)} tone={data.pendingUnreviewed > 0 ? "warning" : "default"} hint="Latest submitted versions no adviser has opened" />
             <MetricCard
-              icon={Clock}
               label="Avg. review turnaround"
               value={data.turnaroundHours === null ? "—" : formatHours(data.turnaroundHours)}
               hint={data.turnaroundHours === null ? "Shown after the first adviser view" : "From submission to first view"}
             />
-            <MetricCard
-              icon={EyeOff}
-              label="Pending unreviewed"
-              value={String(data.pendingUnreviewed)}
-              tone={data.pendingUnreviewed > 0 ? "warning" : "default"}
-            />
+            <MetricCard label="Active groups" value={String(data.activeGroups)} hint="Groups you advise or co-advise" />
+            <MetricCard label="Consultations this week" value={String(data.consultationsThisWeek)} hint="Booked with you this calendar week" />
           </>
         )}
       </section>
 
       <section aria-label="Updated papers" className="rounded-xl border border-border bg-surface">
-        <header className="flex items-center gap-2 border-b border-border px-4 py-3">
-          <Activity className="size-4" />
-          <h2 className="text-sm font-semibold">Updated papers</h2>
-          <span className="text-xs text-muted">· submitted in the last 14 days</span>
+        <header className="flex items-baseline gap-2 border-b border-border px-4 py-3">
+          <h2 className="text-sm font-medium">Updated papers</h2>
+          <span className="text-xs text-muted">submitted in the last 14 days</span>
         </header>
         {!data ? (
           <div className="grid gap-2 p-4">
@@ -107,7 +100,7 @@ export function DashboardView({ profileId, name, toggle }: { profileId: string; 
           </div>
         ) : data.queue.length === 0 ? (
           <div className="grid place-items-center gap-2 p-10 text-center text-sm text-muted">
-            <FolderOpen className="size-8" />
+            <FolderOpen className="size-6 text-muted" />
             <p>No submitted papers in the last 14 days.</p>
           </div>
         ) : (
@@ -123,26 +116,21 @@ export function DashboardView({ profileId, name, toggle }: { profileId: string; 
 }
 
 const MetricCard = memo(function MetricCard({
-  icon: Icon,
   label,
   value,
   hint,
   tone = "default",
 }: {
-  icon: typeof Users;
   label: string;
   value: string;
   hint?: string;
   tone?: "default" | "warning";
 }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex items-center justify-between text-muted">
-        <span className="text-xs">{label}</span>
-        <Icon className="size-4" />
-      </div>
-      <p className={`mt-2 text-2xl font-semibold tracking-tight ${tone === "warning" ? "text-warning" : ""}`}>{value}</p>
-      {hint && <p className="mt-1 text-[11px] text-muted">{hint}</p>}
+    <div className="rounded-xl border border-border bg-surface p-5">
+      <p className="text-sm text-muted">{label}</p>
+      <p className={`mt-3 font-serif text-4xl leading-none tabular-nums ${tone === "warning" ? "text-warning" : ""}`}>{value}</p>
+      {hint && <p className="mt-3 text-xs text-muted">{hint}</p>}
     </div>
   );
 });
@@ -154,14 +142,10 @@ const QueueRow = memo(function QueueRow({ item }: { item: QueueItem }) {
       <div className="min-w-0">
         <p className="truncate font-medium">{item.groupName}</p>
         <p className="text-xs text-muted">
-          Version {item.versionNo} · submitted <LocalTime value={item.submittedAt} options={STAMP} />
+          <span className="font-mono">v{item.versionNo}</span> · submitted <LocalTime value={item.submittedAt} options={STAMP} />
         </p>
-        <span
-          className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-            viewed ? "bg-success/15 text-success" : "bg-warning/15 text-warning"
-          }`}
-        >
-          {viewed ? <Eye className="size-3" /> : <EyeOff className="size-3" />}
+        <p className={`mt-1.5 flex items-center gap-1.5 text-xs font-medium ${viewed ? "text-success" : "text-warning"}`}>
+          <span className="size-1.5 rounded-full bg-current" />
           {viewed ? (
             <>
               Viewed by {item.viewerName ?? "adviser"} · <LocalTime value={item.firstView as string} options={STAMP} />
@@ -169,11 +153,12 @@ const QueueRow = memo(function QueueRow({ item }: { item: QueueItem }) {
           ) : (
             "Unreviewed"
           )}
-        </span>
+        </p>
       </div>
       <Link
         href={`/groups/${item.groupId}`}
-        className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg"
+        prefetch={false}
+        className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2 transition-colors"
       >
         Open channel
       </Link>

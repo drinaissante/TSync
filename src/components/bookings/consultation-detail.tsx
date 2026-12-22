@@ -6,7 +6,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
 import { toast } from "sonner";
-import { LuArrowLeft as ArrowLeft, LuCalendarClock as CalendarClock, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuMessageSquare as MessageSquare, LuSend as Send, LuVideo as Video } from "react-icons/lu";
+import { LuArrowLeft as ArrowLeft, LuCalendarClock as CalendarClock, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuSend as Send, LuVideo as Video } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { addConsultationNoteAction, cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import type { ConsultationItem } from "@/lib/booking/types";
@@ -67,8 +67,8 @@ export function ConsultationDetail({ item, viewerId, initialNotes, isInternalPag
           <ArrowLeft className="size-4" /> All consultations
         </Link>
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted">{item.groupName}</p>
-          <h1 className={`text-xl font-semibold tracking-tight ${cancelled ? "line-through opacity-70" : ""}`}>
+          <p className="text-sm text-muted">{item.groupName}</p>
+          <h1 className={`mt-1 text-2xl font-medium tracking-tight ${cancelled ? "line-through opacity-70" : ""}`}>
             Consultation with {item.hostName}
           </h1>
           {cancelled && <p className="mt-1 text-sm text-danger">This consultation was cancelled.</p>}
@@ -168,10 +168,9 @@ const NotesThread = memo(function NotesThread({
 
   return (
     <section aria-label="Meeting notes" className="flex min-h-[24rem] flex-col rounded-xl border border-border bg-surface">
-      <header className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-semibold">
-        <MessageSquare className="size-4" /> Meeting notes
-      </header>
+      <header className="border-b border-border px-4 py-3 text-sm font-medium">Meeting notes</header>
       <div className="flex-1 space-y-3 overflow-y-auto p-4 max-h-[60vh]">
+
         {notes.length === 0 && <p className="py-8 text-center text-sm text-muted">No notes yet. Add agenda items or outcomes below.</p>}
         {notes.map((n) => (
           <article key={n.id} className={`flex flex-col gap-1 ${n.authorId === viewerId ? "items-end" : "items-start"}`}>

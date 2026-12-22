@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { LuChevronRight as ChevronRight, LuMessagesSquare as MessagesSquare } from "react-icons/lu";
+import { LuChevronRight as ChevronRight } from "react-icons/lu";
 import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
 import { GROUPS_QUERY_KEY, useGroupsQuery } from "@/lib/hooks/use-groups-query";
 
@@ -34,9 +34,8 @@ export function GroupsLive() {
   const groups = data ?? [];
   if (groups.length === 0) {
     return (
-      <div className="grid place-items-center gap-3 rounded-xl border border-dashed border-border bg-surface p-10 text-center">
-        <MessagesSquare className="size-10 text-muted" />
-        <p className="font-medium">No channels yet</p>
+      <div className="grid place-items-center gap-2 rounded-xl border border-dashed border-border bg-surface p-10 text-center">
+        <p className="font-serif text-lg font-medium">No channels yet</p>
         <p className="max-w-sm text-sm text-muted">
           Ask your adviser for an invite link, or submit a group request from the public request page.
         </p>
@@ -51,16 +50,13 @@ export function GroupsLive() {
           <Link
             href={`/groups/${g.id}`}
             prefetch={false}
-            className="group flex items-center gap-3 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-accent"
+            className="group flex items-center gap-3 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-accent/60"
           >
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-2 text-accent">
-              <MessagesSquare className="size-4" />
-            </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{g.name}</span>
-              <span className="block truncate text-sm text-muted">{g.thesis_title || "Thesis title not set"}</span>
+              <span className="block truncate font-serif text-lg font-medium leading-snug">{g.name}</span>
+              <span className="mt-0.5 block truncate text-sm text-muted">{g.thesis_title || "Thesis title not set"}</span>
             </span>
-            <ChevronRight className="size-4 text-muted transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="size-4 shrink-0 text-muted" />
           </Link>
         </li>
       ))}

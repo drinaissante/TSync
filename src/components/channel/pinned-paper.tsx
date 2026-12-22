@@ -3,7 +3,7 @@
 import { memo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { LuExternalLink as ExternalLink, LuFileText as FileText, LuLink2 as Link2, LuLoaderCircle as Loader2, LuPin as Pin, LuUpload as Upload, LuEye as Eye, LuEyeOff as EyeOff, LuHistory as History } from "react-icons/lu";
+import { LuExternalLink as ExternalLink, LuLoaderCircle as Loader2, LuUpload as Upload, LuHistory as History } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { addPaperVersionAction } from "@/app/(app)/groups/[id]/actions";
 import { PAPER_TYPES, validatePaperFile, validatePaperLink } from "@/lib/validation/paper";
@@ -88,36 +88,37 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
   }
 
   return (
-    <section aria-label="Pinned paper" className="sticky top-14 z-20 rounded-xl border border-border bg-surface shadow-sm">
-      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-2 text-accent">
-            <Pin className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs text-muted">Pinned paper</p>
-            {latest ? (
+    <section aria-label="Pinned paper" className="sticky top-14 z-20 rounded-xl border border-border bg-surface">
+      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
+        <div className="min-w-0 border-l-2 border-accent pl-4">
+          <p className="text-xs text-muted">
+            Pinned paper
+            {latest && (
               <>
-                <p className="truncate font-medium">
-                  {latest.kind === "file" ? <FileText className="mr-1 inline size-4" /> : <Link2 className="mr-1 inline size-4" />}
-                  Version {latest.versionNo} · <LocalTime value={latest.createdAt} kind="date" />
-                </p>
-                {latest.notes && <p className="text-xs text-muted line-clamp-2">{latest.notes}</p>}
-                {latest.submittedAt ? (
-                  <StatusBadge status={status} />
-                ) : (
-                  <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted">
-                    Draft · not submitted for review
-                  </span>
-                )}
+                {" "}· <span className="font-mono">v{latest.versionNo}</span> · <LocalTime value={latest.createdAt} kind="date" />
               </>
-            ) : (
-              <p className="text-sm text-muted">No paper uploaded yet.</p>
             )}
-          </div>
+          </p>
+          {latest ? (
+            <>
+              <p className="mt-1 font-serif text-lg font-medium leading-snug">
+                {latest.kind === "file" ? "Uploaded document" : "Linked document"}
+              </p>
+              {latest.notes && <p className="mt-1 text-sm text-muted line-clamp-2">{latest.notes}</p>}
+              <div className="mt-2 text-xs">
+                {latest.submittedAt ? (
+                  <StatusLine status={status} />
+                ) : (
+                  <span className="text-muted">Draft · not submitted for review</span>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-muted">No paper uploaded yet.</p>
+          )}
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 sm:justify-end">
           {latest && (
             <button
               onClick={openLatest}
@@ -125,11 +126,11 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
               className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-60"
             >
               {opening ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
-              Open
+              Open paper
             </button>
           )}
           {versions.length > 1 && (
-            <button onClick={() => setShowHistory((v) => !v)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm">
+            <button onClick={() => setShowHistory((v) => !v)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 transition-colors">
               <History className="size-4" /> History
             </button>
           )}
@@ -137,13 +138,13 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
             <button
               onClick={submitForReview}
               disabled={submitting}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-success px-3 text-sm font-medium text-white disabled:opacity-60"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent px-3 text-sm font-medium text-accent hover:bg-surface-2 transition-colors disabled:opacity-60"
             >
               {submitting && <Loader2 className="size-4 animate-spin" />} Submit for review
             </button>
           )}
           {viewerCanPublish && paperId && (
-            <button onClick={() => setComposerOpen((v) => !v)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm">
+            <button onClick={() => setComposerOpen((v) => !v)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 transition-colors">
               <Upload className="size-4" /> New version
             </button>
           )}
@@ -151,7 +152,7 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
       </div>
 
       {viewerIsConsultant && (
-        <p className="border-t border-border px-4 py-2 text-xs text-muted">View-only for consultants.</p>
+        <p className="border-t border-border px-4 py-2 text-xs text-muted sm:px-5">View-only for consultants.</p>
       )}
 
       {composerOpen && viewerCanPublish && paperId && (
@@ -165,14 +166,14 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
       )}
 
       {showHistory && (
-        <ol className="grid gap-1 border-t border-border p-2 text-sm">
+        <ol className="grid divide-y divide-border border-t border-border text-sm">
           {versions.map((v) => (
-            <li key={v.id} className="flex items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-surface-2">
+            <li key={v.id} className="flex items-center justify-between gap-3 px-4 py-2 sm:px-5">
               <span className="min-w-0 truncate">
-                v{v.versionNo} · {v.kind === "file" ? "File" : "Link"} · {v.uploadedBy}
+                <span className="font-mono text-xs">v{v.versionNo}</span> · {v.kind === "file" ? "File" : "Link"} · {v.uploadedBy}
                 {v.notes && <span className="text-muted"> — {v.notes}</span>}
               </span>
-              <span className="shrink-0 text-xs text-muted"><LocalTime value={v.createdAt} kind="date" /></span>
+              <span className="shrink-0 font-mono text-[11px] text-muted"><LocalTime value={v.createdAt} kind="date" /></span>
             </li>
           ))}
         </ol>
@@ -186,18 +187,18 @@ function viewStatus(receipts: ViewReceipt[]) {
   return first ? { viewed: true as const, name: first.viewerName, at: first.viewedAt } : { viewed: false as const };
 }
 
-function StatusBadge({ status }: { status: ReturnType<typeof viewStatus> | null }) {
+function StatusLine({ status }: { status: ReturnType<typeof viewStatus> | null }) {
   if (!status) return null;
   if (!status.viewed) {
     return (
-      <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning">
-        <EyeOff className="size-3" /> Unreviewed
+      <span className="inline-flex items-center gap-1.5 font-medium text-warning">
+        <span className="size-1.5 rounded-full bg-current" /> Unreviewed
       </span>
     );
   }
   return (
-    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">
-      <Eye className="size-3" /> Viewed by {status.name} · <LocalTime value={status.at} options={STAMP} />
+    <span className="inline-flex items-center gap-1.5 font-medium text-success">
+      <span className="size-1.5 rounded-full bg-current" /> Viewed by {status.name} · <LocalTime value={status.at} options={STAMP} />
     </span>
   );
 }

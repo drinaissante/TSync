@@ -3,7 +3,7 @@
 import { memo, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { LuCalendarClock as CalendarClock, LuClock as Clock, LuLoaderCircle as Loader2, LuPlus as Plus, LuTrash2 as Trash2, LuVideo as Video, LuMapPin as MapPin } from "react-icons/lu";
+import { LuLoaderCircle as Loader2, LuPlus as Plus, LuTrash2 as Trash2, LuVideo as Video, LuMapPin as MapPin } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import { TimetableScanner } from "@/components/schedule/timetable-scanner";
@@ -63,7 +63,7 @@ export function ScheduleEditor({
         <AvailabilityCard userId={userId} rows={availability} />
       </div>
       <aside className="min-w-0">
-        <h2 className="mb-3 text-sm font-semibold">Upcoming bookings with you</h2>
+        <h2 className="mb-3 text-sm font-medium">Upcoming bookings with you</h2>
         <HostedList items={hosted} />
       </aside>
     </div>
@@ -160,7 +160,7 @@ const SettingsCard = memo(function SettingsCard({
 
   return (
     <section className={cardCls}>
-      <h2 className="flex items-center gap-2 text-sm font-semibold"><Clock className="size-4" /> Booking settings</h2>
+      <h2 className="text-sm font-medium">Booking settings</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid content-start gap-1.5 text-sm">
           <label className="grid gap-1.5">
@@ -193,7 +193,7 @@ const SettingsCard = memo(function SettingsCard({
         </label>
       </div>
       <div className="flex justify-end">
-        <button onClick={save} disabled={saving} className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-60">
+        <button onClick={save} disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-60">
           {saving && <Loader2 className="size-4 animate-spin" />} Save settings
         </button>
       </div>
@@ -251,7 +251,7 @@ const AvailabilityCard = memo(function AvailabilityCard({ userId, rows }: { user
 
   return (
     <section className={cardCls}>
-      <h2 className="flex items-center gap-2 text-sm font-semibold"><CalendarClock className="size-4" /> Weekly availability</h2>
+      <h2 className="text-sm font-medium">Weekly availability</h2>
 
       <div className="grid gap-3 rounded-lg bg-surface-2 p-3 sm:grid-cols-[auto_1fr_auto_auto_auto] sm:items-end">
         <div role="radiogroup" aria-label="Block type" className="grid grid-cols-2 gap-1 rounded-lg bg-surface p-1 text-xs">
@@ -302,14 +302,15 @@ const AvailabilityCard = memo(function AvailabilityCard({ userId, rows }: { user
         <ul className="grid gap-4">
           {byDay.map(([d, list]) => (
             <li key={d} className="grid gap-2">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted">{DAYS[d]}</p>
+              <p className="text-sm font-medium">{DAYS[d]}</p>
               {list.map((r) => (
                 <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
                   <div className="min-w-0">
-                    <span className={`mr-2 rounded-full px-2 py-0.5 text-[11px] font-medium ${r.kind === "available" ? "bg-success/15 text-success" : "bg-danger/15 text-danger"}`}>
+                    <span className={`mr-2 inline-flex items-center gap-1.5 text-xs font-medium ${r.kind === "available" ? "text-success" : "text-danger"}`}>
+                      <span className="size-1.5 rounded-full bg-current" />
                       {r.kind === "available" ? "Available" : "Busy"}
                     </span>
-                    {r.startTime}–{r.endTime}
+                    <span className="font-mono text-xs">{r.startTime}–{r.endTime}</span>
                     {r.label && <span className="text-muted"> · {r.label}</span>}
                     {r.source === "ai" && <span className="ml-2 text-[11px] text-muted">(from timetable scan)</span>}
                   </div>

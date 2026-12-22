@@ -31,6 +31,7 @@ Read `README.md` for setup and `DESIGN.md` for architecture, roles, and theme to
 4. **Secrets are never committed.** `.env*` is git-ignored. Only `.env.example` is tracked, with empty values.
 5. **Icons come from `react-icons/lu`.** Do not reintroduce `lucide-react`.
 6. **Theme colors come from tokens.** Use `bg-surface`, `text-fg`, `text-muted`, `border-border`, `bg-accent`, and so on. Do not hard-code hex colors in components.
+   - **Visual direction:** manuscript/reading-room. Serif for `h1` and document titles, sans UI, mono for versions/times/codes. Sentence case; no uppercase tracked labels, no greeting headlines, no gradient/glow, no icon-filled stat cards. Status is a colored dot + text, not a tinted pill. Fonts come from `@fontsource/*` imports in the root layout; do not switch to `next/font/google` (build environment cannot fetch Google Fonts).
 7. **Mobile first.** Every screen must work at 360px wide with no horizontal scroll. The mobile dock holds three primary items plus More. Do not add a hamburger menu.
 
 ## Layout

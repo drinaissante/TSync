@@ -26,18 +26,18 @@ export default async function ChangelogPage() {
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Changelog</h1>
-        <p className="text-sm text-muted">Current version: v{APP_VERSION}</p>
+        <h1 className="text-3xl font-medium">Changelog</h1>
+        <p className="mt-1 text-sm text-muted">Current version <span className="font-mono">v{APP_VERSION}</span></p>
       </header>
       {blocks.length === 0 ? (
         <p className="text-sm text-muted">No changelog entries found.</p>
       ) : (
         <article className="grid gap-2">
           {blocks.map((b, i) => {
-            if (b.kind === "h2") return <h2 key={i} className="mt-4 text-lg font-semibold">{b.text}</h2>;
-            if (b.kind === "h3") return <h3 key={i} className="mt-2 text-sm font-semibold text-muted">{b.text}</h3>;
-            if (b.kind === "li") return <p key={i} className="flex gap-2 text-sm"><span className="text-muted">•</span><span>{b.text}</span></p>;
-            return <p key={i} className="text-sm text-muted">{b.text}</p>;
+            if (b.kind === "h2") return <h2 key={i} className="mt-5 border-t border-border pt-4 font-serif text-xl font-medium">{b.text}</h2>;
+            if (b.kind === "h3") return <h3 key={i} className="mt-2 text-sm font-medium text-muted">{b.text}</h3>;
+            if (b.kind === "li") return <p key={i} className="flex gap-2.5 text-sm"><span className="mt-2 size-1 shrink-0 rounded-full bg-muted" /><span>{b.text}</span></p>;
+            return <p key={i} className="text-sm leading-relaxed text-muted">{b.text}</p>;
           })}
         </article>
       )}

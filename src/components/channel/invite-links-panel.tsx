@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { LuCheck as Check, LuCopy as Copy, LuLink2 as Link2, LuLoaderCircle as Loader2 } from "react-icons/lu";
+import { LuCheck as Check, LuCopy as Copy, LuLoaderCircle as Loader2 } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 
 type TargetOption = { value: string; label: string; role: "adviser" | "co_adviser" | "consultant" | "advisee"; subRole?: "leader" | "member" };
@@ -82,7 +82,7 @@ export function InviteLinksPanel({
 
   return (
     <div className="grid gap-2 border-t border-border pt-3">
-      <p className="flex items-center gap-2 text-sm font-semibold"><Link2 className="size-4" /> Invite link</p>
+      <p className="text-sm font-medium">Invite link</p>
       <label className="grid gap-1 text-xs text-muted">
         Invite as
         <select

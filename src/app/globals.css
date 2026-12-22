@@ -3,66 +3,68 @@
 /*
  * Semantic theme tokens. Each preset overrides the same variables.
  * To add a theme: add a [data-theme="name"] block here and an entry in src/lib/theme.ts.
+ * Palette intent: warm-paper / ink manuscript chrome in every theme; the theme color
+ * lives in the accent, never as a full-page wash.
  */
 :root,
 [data-theme="light"] {
-  --bg: #f7f7fb;
-  --surface: #ffffff;
-  --surface-2: #f1f2f8;
-  --fg: #111827;
-  --muted: #6b7280;
-  --accent: #4f46e5;
+  --bg: #f6f4ef;
+  --surface: #fffdf9;
+  --surface-2: #efebe2;
+  --fg: #1f2328;
+  --muted: #666b70;
+  --accent: #1f3a5f;
   --accent-fg: #ffffff;
-  --border: #e5e7eb;
-  --ring: #4f46e5;
-  --danger: #dc2626;
-  --success: #16a34a;
-  --warning: #d97706;
+  --border: #e2ddd1;
+  --ring: #1f3a5f;
+  --danger: #a12b2b;
+  --success: #2f6b4a;
+  --warning: #8a5a12;
 }
 
 [data-theme="dark"] {
-  --bg: #0b0d12;
-  --surface: #141820;
-  --surface-2: #1c2230;
-  --fg: #e5e7eb;
-  --muted: #9ca3af;
-  --accent: #818cf8;
-  --accent-fg: #0b0d12;
-  --border: #293142;
-  --ring: #818cf8;
-  --danger: #f87171;
-  --success: #4ade80;
-  --warning: #fbbf24;
+  --bg: #0e0e1a;
+  --surface: #16162a;
+  --surface-2: #1f1f3a;
+  --fg: #ecebfa;
+  --muted: #a3a0c2;
+  --accent: #b3a4ff;
+  --accent-fg: #14122a;
+  --border: #2c2c4a;
+  --ring: #b3a4ff;
+  --danger: #ff8f9e;
+  --success: #6ee7b7;
+  --warning: #f2c66d;
 }
 
 [data-theme="pink"] {
-  --bg: #fff5f8;
-  --surface: #ffffff;
-  --surface-2: #ffe4ee;
-  --fg: #3b0a1e;
-  --muted: #9d4b68;
-  --accent: #db2777;
+  --bg: #f8f5f6;
+  --surface: #fffdfd;
+  --surface-2: #f2ebee;
+  --fg: #241b20;
+  --muted: #6d5d65;
+  --accent: #b02a5b;
   --accent-fg: #ffffff;
-  --border: #fbcfe0;
-  --ring: #db2777;
-  --danger: #be123c;
-  --success: #15803d;
-  --warning: #b45309;
+  --border: #e6d9df;
+  --ring: #b02a5b;
+  --danger: #a12b2b;
+  --success: #2f6b4a;
+  --warning: #8a5a12;
 }
 
 [data-theme="green"] {
-  --bg: #f3faf5;
-  --surface: #ffffff;
-  --surface-2: #e3f4e8;
-  --fg: #0f2a18;
-  --muted: #4d7a5c;
-  --accent: #15803d;
+  --bg: #f5f8f5;
+  --surface: #fffefd;
+  --surface-2: #ebf1eb;
+  --fg: #18241c;
+  --muted: #5c6b60;
+  --accent: #1d6b46;
   --accent-fg: #ffffff;
-  --border: #c8e6d1;
-  --ring: #15803d;
-  --danger: #b91c1c;
-  --success: #15803d;
-  --warning: #a16207;
+  --border: #dbe5dc;
+  --ring: #1d6b46;
+  --danger: #a12b2b;
+  --success: #1d6b46;
+  --warning: #8a5a12;
 }
 
 @theme inline {
@@ -78,6 +80,12 @@
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-warning: var(--warning);
+
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --ease-quiet: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @layer base {
@@ -90,7 +98,11 @@
     color-scheme: dark;
   }
   body {
-    @apply antialiased min-h-dvh overflow-x-hidden;
+    @apply antialiased min-h-dvh overflow-x-hidden font-sans;
+  }
+  h1,
+  h2.display {
+    @apply font-serif;
   }
   :focus-visible {
     outline: 2px solid var(--ring);

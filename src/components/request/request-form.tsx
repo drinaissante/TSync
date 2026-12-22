@@ -47,7 +47,7 @@ export function RequestForm({ faculty }: { faculty: FacultyOption[] }) {
     return (
       <div role="status" className="grid place-items-center gap-3 rounded-xl border border-border bg-surface-2 p-8 text-center">
         <CheckCircle2 className="size-10 text-success" />
-        <h2 className="font-semibold">Request received</h2>
+        <h2 className="font-serif text-xl font-medium">Request received</h2>
         <p className="max-w-sm text-sm text-muted">
           You will be contacted at the email you provided once the adviser accepts or declines.
         </p>

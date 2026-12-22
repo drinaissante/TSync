@@ -67,7 +67,7 @@ const RequestCard = memo(function RequestCard({ request: r, isFaculty }: { reque
   }
 
   const tone =
-    status === "accepted" ? "bg-success/15 text-success" : status === "rejected" ? "bg-danger/15 text-danger" : "bg-warning/15 text-warning";
+    status === "accepted" ? "text-success" : status === "rejected" ? "text-danger" : "text-warning";
 
   return (
     <li className="grid gap-3 rounded-xl border border-border bg-surface p-4">
@@ -80,7 +80,9 @@ const RequestCard = memo(function RequestCard({ request: r, isFaculty }: { reque
             {r.requesterName} · {r.requesterEmail}
           </p>
         </div>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${tone}`}>{status}</span>
+        <span className={`inline-flex items-center gap-1.5 text-xs font-medium capitalize ${tone}`}>
+          <span className="size-1.5 rounded-full bg-current" /> {status}
+        </span>
       </div>
 
       {r.thesisTitle && <p className="text-sm">{r.thesisTitle}</p>}
@@ -97,20 +99,20 @@ const RequestCard = memo(function RequestCard({ request: r, isFaculty }: { reque
             onChange={(e) => setNote(e.target.value)}
             maxLength={500}
             placeholder="Optional note for the requester"
-            className="h-9 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => decide(true)}
               disabled={pending}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-success px-3 text-sm font-medium text-white disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-60"
             >
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Accept
             </button>
             <button
               onClick={() => decide(false)}
               disabled={pending}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 transition-colors disabled:opacity-60"
             >
               <X className="size-4" /> Reject
             </button>
@@ -151,7 +153,7 @@ function ConsultantCodeForm() {
   return (
     <form onSubmit={submit} className="grid gap-3 rounded-xl border border-border bg-surface p-4">
       <div>
-        <h2 className="text-sm font-semibold">Request to consult for a group</h2>
+        <h2 className="text-sm font-medium">Request to consult for a group</h2>
         <p className="text-xs text-muted">Ask the group&apos;s adviser for its consultant code, then enter it here.</p>
       </div>
       <input

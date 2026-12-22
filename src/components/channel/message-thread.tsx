@@ -3,7 +3,7 @@
 import { memo, useCallback, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { LuLoaderCircle as Loader2, LuMessageSquare as MessageSquare, LuSend as Send } from "react-icons/lu";
+import { LuLoaderCircle as Loader2, LuSend as Send } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { postMessageAction } from "@/app/(app)/groups/[id]/actions";
 import { LocalTime } from "@/components/ui/local-time";
@@ -51,14 +51,11 @@ export const MessageThread = memo(function MessageThread({ groupId, viewerId, in
 
   return (
     <section aria-label="Channel conversation" className="flex min-h-96 flex-col rounded-xl border border-border bg-surface">
-      <header className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-semibold">
-        <MessageSquare className="size-4" /> Conversation
-      </header>
+      <header className="border-b border-border px-4 py-3 text-sm font-medium">Conversation</header>
       <div className="flex-1 space-y-3 overflow-y-auto p-4 max-h-[60vh]">
         {isPending && <div className="skeleton h-12 w-2/3" />}
         {!isPending && messages.length === 0 && (
           <div className="grid place-items-center gap-2 py-10 text-center text-sm text-muted">
-            <MessageSquare className="size-8" />
             <p>No messages yet. Start the conversation with your group.</p>
           </div>
         )}

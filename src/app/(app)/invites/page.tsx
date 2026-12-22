@@ -13,8 +13,8 @@ export default async function InvitesPage() {
   return (
     <div className="grid gap-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Invite links</h1>
-        <p className="text-sm text-muted">
+        <h1 className="text-3xl font-medium">Invite links</h1>
+        <p className="mt-1 text-sm text-muted">
           Links you created for your groups. Each expires after 7 days or when it reaches its use limit.
         </p>
       </header>

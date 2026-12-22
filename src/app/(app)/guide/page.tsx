@@ -54,16 +54,14 @@ export default async function GuidePage() {
   return (
     <div className="mx-auto grid max-w-3xl gap-6">
       <header>
-        <p className="text-xs uppercase tracking-wide text-muted">Thesis guide</p>
-        <h1 className="text-2xl font-semibold tracking-tight">{guide.title}</h1>
-        <p className="text-sm text-muted">Showing the guide for {ROLE_LABEL[role]} accounts.</p>
+        <p className="text-sm text-muted">Thesis guide</p>
+        <h1 className="mt-1 text-3xl font-medium">{guide.title}</h1>
+        <p className="mt-1 text-sm text-muted">Showing the guide for {ROLE_LABEL[role]} accounts.</p>
       </header>
-      <ol className="grid gap-3">
+      <ol className="grid gap-2">
         {guide.steps.map((s, i) => (
-          <li key={i} className="flex gap-3 rounded-xl border border-border bg-surface p-4 text-sm">
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-fg">
-              {i + 1}
-            </span>
+          <li key={i} className="flex gap-4 rounded-xl border border-border bg-surface p-4 text-sm">
+            <span className="shrink-0 pt-0.5 font-mono text-xs text-accent">{String(i + 1).padStart(2, "0")}</span>
             <span>{s}</span>
           </li>
         ))}

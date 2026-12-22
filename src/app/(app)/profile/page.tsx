@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { LuUsers as Users, LuUser as UserIcon, LuShieldCheck as ShieldCheck } from "react-icons/lu";
+import { LuShieldCheck as ShieldCheck } from "react-icons/lu";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { ROLE_LABEL } from "@/lib/types";
 import { CardSkeleton } from "@/components/ui/skeletons";
@@ -18,11 +18,16 @@ export default async function ProfilePage() {
     <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
       <section className="grid content-start gap-4 rounded-xl border border-border bg-surface p-5">
         <div className="flex items-center gap-3">
-          <span className="grid size-12 place-items-center rounded-full bg-surface-2 text-accent">
-            <UserIcon className="size-5" />
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-surface-2 font-serif text-lg font-medium">
+            {me.fullName
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((part) => part[0]?.toUpperCase())
+              .join("")}
           </span>
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-semibold">{me.fullName}</h1>
+            <h1 className="truncate text-lg font-medium">{me.fullName}</h1>
             <p className="truncate text-sm text-muted">{me.email}</p>
           </div>
         </div>
@@ -64,7 +69,11 @@ async function RoleBadge({ profileId, fallback }: { profileId: string; fallback:
     .limit(1)
     .maybeSingle();
   const badge = data ? (data.sub_role === "leader" ? "Leader" : "Member") : fallback;
-  return <span className="w-fit rounded-full bg-accent/15 px-3 py-1 text-xs font-medium text-accent">{badge}</span>;
+  return (
+    <span className="inline-flex w-fit items-center gap-2 text-sm font-medium">
+      <span className="size-1.5 rounded-full bg-accent" /> {badge}
+    </span>
+  );
 }
 
 async function ThesisGroups({ profileId }: { profileId: string }) {
@@ -102,27 +111,25 @@ async function ThesisGroups({ profileId }: { profileId: string }) {
       {groups.map((g) => (
         <section key={g.id} className="grid gap-4 rounded-xl border border-border bg-surface p-5">
           <div>
-            <p className="text-xs uppercase tracking-wide text-muted">Thesis group</p>
-            <h2 className="text-lg font-semibold">{g.name}</h2>
-            <p className="text-sm text-muted">{g.thesisTitle || "Thesis title not set yet"}</p>
+            <p className="text-sm text-muted">Thesis group</p>
+            <h2 className="mt-1 text-2xl font-medium">{g.name}</h2>
+            <p className="mt-1 text-sm text-muted">{g.thesisTitle || "Thesis title not set yet"}</p>
           </div>
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <Users className="size-4" /> Members
-          </h3>
+          <h3 className="text-sm font-medium text-muted">Members</h3>
           <ul className="grid gap-2">
             {(teammates ?? []).map((t, i) => {
               const p = t.profiles as unknown as { full_name: string } | null;
               return (
                 <li key={i} className="flex items-center justify-between gap-2 text-sm">
                   <span className="truncate">{p?.full_name ?? "Member"}</span>
-                  <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">
+                  <span className="shrink-0 text-xs text-muted">
                     {t.sub_role === "leader" ? "Leader" : "Member"}
                   </span>
                 </li>
               );
             })}
           </ul>
-          <Link href={`/groups/${g.id}`} className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-fg">
+          <Link href={`/groups/${g.id}`} className="inline-flex h-10 w-fit items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg">
             Open channel
           </Link>
         </section>
@@ -130,7 +137,7 @@ async function ThesisGroups({ profileId }: { profileId: string }) {
 
       {staffGroups.length > 0 && (
         <section className="grid gap-3 rounded-xl border border-border bg-surface p-5">
-          <h2 className="text-sm font-semibold">Groups you supervise</h2>
+          <h2 className="text-sm font-medium">Groups you supervise</h2>
           <ul className="grid gap-2">
             {staffGroups.map((g) => (
               <li key={g.id}>

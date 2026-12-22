@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { LuUsers as Users, LuCalendarPlus as CalendarPlus } from "react-icons/lu";
 import Link from "next/link";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { PinnedPaper, type PaperVersion, type ViewReceipt } from "@/components/channel/pinned-paper";
@@ -40,9 +39,9 @@ export default async function GroupChannelPage({ params }: Params) {
       <ChannelRealtime groupId={group.id} />
       <section className="min-w-0 grid gap-4">
         <header>
-          <p className="text-xs uppercase tracking-wide text-muted">Channel</p>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight truncate">{group.name}</h1>
-          <p className="text-sm text-muted line-clamp-2">{group.thesis_title || "Thesis title not set yet"}</p>
+          <p className="text-sm text-muted">Thesis group</p>
+          <h1 className="mt-1 text-2xl font-medium tracking-tight truncate">{group.name}</h1>
+          <p className="mt-1 text-sm text-muted line-clamp-2">{group.thesis_title || "Thesis title not set yet"}</p>
         </header>
 
         <Suspense fallback={<div className="skeleton h-28 w-full rounded-xl" aria-hidden="true" />}>
@@ -66,13 +65,13 @@ export default async function GroupChannelPage({ params }: Params) {
         </Suspense>
 
         <div className="rounded-xl border border-border bg-surface p-4 grid gap-2">
-          <h2 className="text-sm font-semibold">Quick actions</h2>
-          <Link href="/bookings" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
-            <CalendarPlus className="size-4" /> Book a consultation
+          <h2 className="text-sm font-medium">Quick actions</h2>
+          <Link href="/bookings" className="flex items-center rounded-lg px-2 py-2 text-sm text-accent hover:bg-surface-2 transition-colors">
+            Book a consultation
           </Link>
           {staff && (
-            <p className="rounded-lg bg-surface-2 p-2 text-xs">
-              Consultant code: <span className="font-mono font-semibold select-all">{group.share_slug}</span>
+            <p className="rounded-lg bg-surface-2 px-2 py-1.5 text-xs">
+              Consultant code: <span className="font-mono font-medium select-all">{group.share_slug}</span>
             </p>
           )}
           {(staff || isLeader) && <InviteLinksPanel groupId={group.id} userId={me.id} leaderOnly={!staff} />}
@@ -187,12 +186,12 @@ async function MembersCard({ groupId, viewerId }: { groupId: string; viewerId: s
 
   return (
     <div className="rounded-xl border border-border bg-surface p-4">
-      <h2 className="flex items-center gap-2 text-sm font-semibold"><Users className="size-4" /> Members ({members.length})</h2>
+      <h2 className="text-sm font-medium">Members <span className="font-normal tabular-nums text-muted">{members.length}</span></h2>
       <ul className="mt-3 grid gap-2">
         {members.map((m) => (
           <li key={m.id} className="flex items-center justify-between gap-2 text-sm">
             <span className="truncate">{m.name}{m.id === viewerId && <span className="text-muted"> (you)</span>}</span>
-            <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-muted">
+            <span className="shrink-0 text-xs text-muted">
               {m.subRole === "leader" ? "Leader" : m.role === "advisee" ? "Member" : ROLE_LABEL[m.role]}
             </span>
           </li>
@@ -200,11 +199,11 @@ async function MembersCard({ groupId, viewerId }: { groupId: string; viewerId: s
         {pending.map((n) => (
           <li key={n} className="flex items-center justify-between gap-2 text-sm text-muted">
             <span className="truncate">{n}</span>
-            <span className="rounded-full border border-dashed border-border px-2 py-0.5 text-[11px]">Not joined</span>
+            <span className="shrink-0 text-xs">Not joined</span>
           </li>
         ))}
       </ul>
-      {consultants.length > 0 && <p className="mt-4 text-xs text-muted">Consultant: {consultants.join(", ")}</p>}
+      {consultants.length > 0 && <p className="mt-4 border-t border-border pt-3 text-xs text-muted">Consultant: {consultants.join(", ")}</p>}
     </div>
   );
 }
