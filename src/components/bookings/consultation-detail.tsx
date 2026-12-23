@@ -1,10 +1,12 @@
 "use client";
 
-import { memo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { memo, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { LuArrowLeft as ArrowLeft, LuCalendarClock as CalendarClock, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuSend as Send, LuVideo as Video } from "react-icons/lu";
-import { addConsultationNoteAction, cancelConsultationAction } from "@/app/(app)/bookings/actions";
+import { LuArrowLeft as ArrowLeft, LuCalendarClock as CalendarClock, LuDownload as Download, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuSend as Send, LuVideo as Video, LuX as X } from "react-icons/lu";
+import { addConsultationNoteAction, cancelConsultationAction, rescheduleConsultationAction } from "@/app/(app)/bookings/actions";
+import { createClient } from "@/lib/supabase/client";
+import { downloadConsultationIcs } from "@/lib/booking/ics";
 import type { ConsultationItem } from "@/lib/booking/types";
 import { LocalTime } from "@/components/ui/local-time";
 import { useNow } from "@/lib/hooks/use-now";
@@ -36,6 +38,79 @@ export function ConsultationDetail({ item, viewerId, viewerName, isInternalPage 
   const now = useNow();
   const isUpcoming = now > 0 && new Date(item.startsAt).getTime() > now;
   const canCancel = !cancelled && isUpcoming;
+  const canReschedule = canCancel && (viewerId === item.hostId || viewerId === item.requesterId);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [newDuration, setNewDuration] = useState<30 | 45 | 60>(
+    item.durationMin === 45 || item.durationMin === 60 ? item.durationMin : 30,
+  );
+  const [newSlot, setNewSlot] = useState("");
+  const [reason, setReason] = useState("");
+
+  const slotsQuery = useQuery({
+    queryKey: queryKeys.slots(item.hostId, newDuration),
+    enabled: rescheduleOpen && canReschedule,
+    staleTime: 30_000,
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await createClient().rpc("booking_slots", {
+        p_host: item.hostId,
+        p_duration: newDuration,
+      });
+      if (error) throw error;
+      return (data ?? []) as string[];
+    },
+  });
+
+  const slotsByDay = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const s of slotsQuery.data ?? []) {
+      const key = new Date(s).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+      map.set(key, [...(map.get(key) ?? []), s]);
+    }
+    return [...map.entries()];
+  }, [slotsQuery.data]);
+
+  const rescheduleMutation = useMutation({
+    mutationFn: async (vars: { startsAt: string; durationMin: 30 | 45 | 60; reason: string }) => {
+      const res = await rescheduleConsultationAction({ consultationId: item.id, ...vars });
+      if (!res.ok) throw new Error(res.error);
+      return res.consultation;
+    },
+    onMutate: async (vars) => {
+      const key = queryKeys.booking(item.id);
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<ConsultationItem | null>(key);
+      qc.setQueryData<ConsultationItem | null>(key, (old) =>
+        old ? { ...old, startsAt: vars.startsAt, durationMin: vars.durationMin } : old,
+      );
+      return { previous };
+    },
+    onError: (error, _vars, ctx) => {
+      if (ctx?.previous) qc.setQueryData(queryKeys.booking(item.id), ctx.previous);
+      toast.error(error instanceof Error ? error.message : "Could not reschedule this consultation.");
+    },
+    onSuccess: (updated) => {
+      qc.setQueryData<ConsultationItem | null>(queryKeys.booking(item.id), (old) =>
+        old ? { ...old, startsAt: updated.startsAt, durationMin: updated.durationMin, status: updated.status } : old,
+      );
+      qc.setQueryData<ConsultationItem[]>(queryKeys.bookings(viewerId), (old = []) =>
+        old.map((c) =>
+          c.id === item.id ? { ...c, startsAt: updated.startsAt, durationMin: updated.durationMin, status: updated.status } : c,
+        ),
+      );
+      qc.invalidateQueries({ queryKey: ["slots", item.hostId] });
+      setRescheduleOpen(false);
+      setNewSlot("");
+      setReason("");
+      toast.success("Consultation rescheduled.");
+    },
+    onSettled: () => {},
+  });
+
+  function submitReschedule(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newSlot || rescheduleMutation.isPending) return;
+    rescheduleMutation.mutate({ startsAt: newSlot, durationMin: newDuration, reason: reason.trim() });
+  }
 
   const cancelMutation = useMutation({
     mutationFn: async () => {
@@ -126,14 +201,139 @@ export function ConsultationDetail({ item, viewerId, viewerName, isInternalPage 
           </p>
         )}
 
-        {canCancel && (
-          <button
-            onClick={cancel}
-            disabled={cancelMutation.isPending}
-            className="mt-2 inline-flex h-11 sm:h-10 w-fit items-center gap-2 rounded-lg border border-danger/40 px-4 text-sm font-medium text-danger disabled:opacity-60"
-          >
-            {cancelMutation.isPending && <Loader2 className="size-4 animate-spin" />} Cancel consultation
-          </button>
+        {(canReschedule || canCancel || !cancelled) && (
+          <div className="mt-2 grid gap-3">
+            <div className="flex flex-wrap gap-2">
+              {!cancelled && (
+                <button
+                  type="button"
+                  onClick={() => downloadConsultationIcs(item)}
+                  className="inline-flex h-11 sm:h-10 w-fit items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium hover:bg-surface-2 transition-colors"
+                >
+                  <Download className="size-4" /> Add to calendar (.ics)
+                </button>
+              )}
+              {canReschedule && !rescheduleOpen && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRescheduleOpen(true);
+                    setNewSlot("");
+                  }}
+                  className="inline-flex h-11 sm:h-10 w-fit items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium hover:bg-surface-2 transition-colors"
+                >
+                  <CalendarClock className="size-4" /> Reschedule
+                </button>
+              )}
+            </div>
+
+            {canReschedule && rescheduleOpen && (
+              <form onSubmit={submitReschedule} className="grid gap-4 rounded-xl border border-border bg-surface-2/50 p-3 sm:p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-medium">Reschedule consultation</h2>
+                    <p className="mt-0.5 text-xs text-muted">Pick a new free time. A note is added to the thread automatically.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRescheduleOpen(false)}
+                    aria-label="Close reschedule"
+                    className="grid size-11 sm:size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-medium">Duration</span>
+                  <select
+                    value={newDuration}
+                    onChange={(e) => {
+                      setNewDuration(Number(e.target.value) as 30 | 45 | 60);
+                      setNewSlot("");
+                    }}
+                    className="h-11 sm:h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <option value={30}>30 minutes</option>
+                    <option value={45}>45 minutes</option>
+                    <option value={60}>60 minutes</option>
+                  </select>
+                </label>
+
+                <fieldset className="grid gap-2">
+                  <legend className="text-sm font-medium">Available times (next 14 days)</legend>
+                  {slotsQuery.isPending && <div className="skeleton h-20" />}
+                  {slotsQuery.isError && (
+                    <p role="alert" className="text-sm text-danger">Could not load available times. Try again in a moment.</p>
+                  )}
+                  {slotsQuery.data && slotsByDay.length === 0 && (
+                    <p className="flex items-center gap-2 text-sm text-muted">
+                      <CalendarClock className="size-4" /> No free times for this duration. Try another duration.
+                    </p>
+                  )}
+                  <div className="grid gap-3">
+                    {slotsByDay.map(([day, times]) => (
+                      <div key={day}>
+                        <p className="mb-1.5 text-xs font-medium text-muted">{day}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {times.map((t) => {
+                            const label = new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+                            const active = newSlot === t;
+                            return (
+                              <button
+                                type="button"
+                                key={t}
+                                aria-pressed={active}
+                                onClick={() => setNewSlot(t)}
+                                className={`h-11 sm:h-9 rounded-lg border px-3 text-sm transition-colors ${
+                                  active ? "border-accent bg-accent text-accent-fg" : "border-border hover:bg-surface-2"
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-medium">Reason (optional)</span>
+                  <textarea
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    maxLength={240}
+                    rows={2}
+                    placeholder="e.g. Adviser conflict; moved to the next free slot."
+                    className="rounded-lg border border-border bg-surface p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={!newSlot || rescheduleMutation.isPending}
+                    className="inline-flex h-11 sm:h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-50"
+                  >
+                    {rescheduleMutation.isPending && <Loader2 className="size-4 animate-spin" />} Confirm reschedule
+                  </button>
+                  {!newSlot && <p className="text-xs text-muted">Pick a free time first.</p>}
+                </div>
+              </form>
+            )}
+
+            {canCancel && (
+              <button
+                onClick={cancel}
+                disabled={cancelMutation.isPending}
+                className="inline-flex h-11 sm:h-10 w-fit items-center gap-2 rounded-lg border border-danger/40 px-4 text-sm font-medium text-danger disabled:opacity-60"
+              >
+                {cancelMutation.isPending && <Loader2 className="size-4 animate-spin" />} Cancel consultation
+              </button>
+            )}
+          </div>
         )}
       </section>
 

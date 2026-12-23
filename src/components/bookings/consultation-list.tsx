@@ -3,7 +3,8 @@
 import { memo, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { LuLoaderCircle as Loader2, LuMapPin as MapPin, LuVideo as Video } from "react-icons/lu";
+import { LuDownload as Download, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuVideo as Video } from "react-icons/lu";
+import { downloadConsultationIcs } from "@/lib/booking/ics";
 import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import type { ConsultationItem } from "@/lib/booking/types";
 import { LocalTime } from "@/components/ui/local-time";
@@ -137,6 +138,16 @@ const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; view
         >
           Open · notes
         </button>
+        {!cancelled && (
+          <button
+            type="button"
+            onClick={() => downloadConsultationIcs(item)}
+            className="inline-flex h-11 sm:h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium hover:bg-surface-2 transition-colors"
+            title="Download .ics for your calendar"
+          >
+            <Download className="size-3.5" /> Calendar
+          </button>
+        )}
         {canCancel && (
           <button
             onClick={cancel}
