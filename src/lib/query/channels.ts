@@ -91,8 +91,14 @@ export async function fetchChannel(channelId: string): Promise<ChannelBundle | n
       .select("id, name, thesis_title, adviser_id, co_adviser_id, share_slug, pending_member_names")
       .eq("id", channelId)
       .maybeSingle(),
-    supabase.from("group_members").select("sub_role, profiles(id, full_name, role)").eq("group_id", channelId),
-    supabase.from("group_consultants").select("status, profiles(full_name)").eq("group_id", channelId),
+    supabase
+      .from("group_members")
+      .select("profile_id, sub_role, profiles(id, full_name, role)")
+      .eq("group_id", channelId),
+    supabase
+      .from("group_consultants")
+      .select("consultant_id, status, profiles(full_name)")
+      .eq("group_id", channelId),
   ]);
   if (groupRes.error) throw groupRes.error;
   if (!groupRes.data) return null;
@@ -100,14 +106,22 @@ export async function fetchChannel(channelId: string): Promise<ChannelBundle | n
   if (consultantsRes.error) throw consultantsRes.error;
 
   const members: ChannelMember[] = (membersRes.data ?? []).map(
-    (m: { sub_role: string; profiles: unknown }) => {
-      const p = m.profiles as unknown as { id: string; full_name: string; role: Role };
-      return { id: p.id, name: p.full_name, role: p.role, subRole: m.sub_role as SubRole };
+    (m: { profile_id?: string; sub_role: string; profiles: unknown }) => {
+      const p = m.profiles as { id?: string; full_name?: string; role?: Role } | null;
+      return {
+        id: p?.id ?? m.profile_id ?? "",
+        name: p?.full_name ?? "Member",
+        role: p?.role ?? "advisee",
+        subRole: m.sub_role as SubRole,
+      };
     },
   );
   const consultants = (consultantsRes.data ?? [])
     .filter((c: { status: string; profiles: unknown }) => c.status === "accepted")
-    .map((c: { status: string; profiles: unknown }) => (c.profiles as unknown as { full_name: string }).full_name);
+    .map((c: { status: string; profiles: unknown }) => {
+      const p = c.profiles as { full_name?: string } | null;
+      return p?.full_name ?? "Consultant";
+    });
 
   return {
     group: {

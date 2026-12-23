@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.5.4]
+
+### Fixed
+- Channel pages showing “Could not load this channel. Check your connection and try again.”: `fetchChannel` threw when embedded member/consultant profiles were hidden by `profiles` RLS (`profiles(full_name)` returned null). Added `15_group_profile_visibility.sql` so group participants can see other participants' profiles, and made `fetchChannel` fall back to stable placeholders/ids if an embedded profile is still unavailable.
+
 ## [0.5.3]
 
 ### Fixed
