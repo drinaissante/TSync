@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.5.3]
+
+### Fixed
+- Browser `Invalid option : option` crash in `<LocalTime>` / `Date.toLocaleString`: schedule and consultation badges passed `dateStyle`/`timeStyle` together with `weekday`, which `Intl.DateTimeFormat` rejects. Replaced those options with valid explicit components and added a safe fallback in `LocalTime` so invalid option combinations degrade instead of crashing the workspace tree.
+
 ## [0.5.2]
 
 ### Fixed

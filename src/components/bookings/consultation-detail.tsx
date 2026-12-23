@@ -16,7 +16,7 @@ import { useNotesQuery } from "@/lib/query/workspace";
 import { useConsultationDetailRealtime } from "@/lib/realtime/workspace-realtime";
 import { useWorkspace } from "@/components/workspace/workspace-context";
 
-const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", dateStyle: "medium", timeStyle: "short" };
+const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
 const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 export type NoteItem = NoteRow;

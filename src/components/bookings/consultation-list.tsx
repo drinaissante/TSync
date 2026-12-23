@@ -12,7 +12,7 @@ import { useNow } from "@/lib/hooks/use-now";
 import { queryKeys } from "@/lib/query/keys";
 import { useWorkspace } from "@/components/workspace/workspace-context";
 
-const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", dateStyle: "medium", timeStyle: "short" };
+const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
 
 export function ConsultationList({ items, viewerId }: { items: ConsultationItem[]; viewerId: string }) {
   const now = useNow();

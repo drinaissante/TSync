@@ -10,13 +10,27 @@ const LOCALE = "en-US";
  * Formats a timestamp first in UTC (server and first client render agree) and then in the
  * viewer's time zone after mount, so server HTML and hydration markup never differ.
  */
+function fallbackOptions(kind: Kind, timeZone: string): Intl.DateTimeFormatOptions {
+  if (kind === "date") return { dateStyle: "medium", timeZone };
+  if (kind === "time") return { timeStyle: "short", timeZone };
+  return { dateStyle: "medium", timeStyle: "short", timeZone };
+}
+
 function formatValue(value: string, kind: Kind, options: Intl.DateTimeFormatOptions | undefined, timeZone: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   const opts = { ...options, timeZone };
-  if (kind === "date") return date.toLocaleDateString(LOCALE, opts);
-  if (kind === "time") return date.toLocaleTimeString(LOCALE, opts);
-  return date.toLocaleString(LOCALE, opts);
+  try {
+    if (kind === "date") return date.toLocaleDateString(LOCALE, opts);
+    if (kind === "time") return date.toLocaleTimeString(LOCALE, opts);
+    return date.toLocaleString(LOCALE, opts);
+  } catch {
+    // Invalid option combinations (e.g. weekday + dateStyle) fall back safely instead of crashing.
+    const safe = fallbackOptions(kind, timeZone);
+    if (kind === "date") return date.toLocaleDateString(LOCALE, safe);
+    if (kind === "time") return date.toLocaleTimeString(LOCALE, safe);
+    return date.toLocaleString(LOCALE, safe);
+  }
 }
 
 function localTimeZone() {

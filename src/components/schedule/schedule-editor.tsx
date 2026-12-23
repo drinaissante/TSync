@@ -13,7 +13,7 @@ import { queryKeys } from "@/lib/query/keys";
 import type { ScheduleBundle } from "@/lib/query/workspace";
 import type { ConsultationItem } from "@/lib/booking/types";
 
-const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", dateStyle: "medium", timeStyle: "short" };
+const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
 
 export type AvailabilityRow = {
   id: string;
