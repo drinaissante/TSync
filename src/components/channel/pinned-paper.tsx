@@ -1,13 +1,15 @@
 "use client";
 
 import { memo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuExternalLink as ExternalLink, LuLoaderCircle as Loader2, LuUpload as Upload, LuHistory as History } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { addPaperVersionAction } from "@/app/(app)/groups/[id]/actions";
 import { PAPER_TYPES, validatePaperFile, validatePaperLink } from "@/lib/validation/paper";
 import { LocalTime } from "@/components/ui/local-time";
+import { queryKeys } from "@/lib/query/keys";
+import type { PaperBundle } from "@/lib/query/channels";
 
 const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
@@ -21,29 +23,34 @@ export type PaperVersion = {
   createdAt: string;
   submittedAt: string | null;
   uploadedBy: string;
+  pending?: boolean;
 };
 
-export type ViewReceipt = { viewerName: string; viewedAt: string };
+export type ViewReceipt = { viewerId?: string; viewerName: string; viewedAt: string };
 
 type Props = {
   groupId: string;
   paperId: string | null;
   versions: PaperVersion[];
   receipts: ViewReceipt[];
+  viewerId: string;
+  viewerName: string;
   viewerIsStaff: boolean;
   viewerCanPublish: boolean;
   viewerIsConsultant: boolean;
-  viewerId: string;
 };
 
+function patchPaper(qc: ReturnType<typeof useQueryClient>, channelId: string, updater: (prev: PaperBundle) => PaperBundle) {
+  qc.setQueryData<PaperBundle>(queryKeys.paper(channelId), (prev) => (prev ? updater(prev) : prev));
+}
+
 export const PinnedPaper = memo(function PinnedPaper(props: Props) {
-  const { groupId, versions, receipts, viewerIsStaff, viewerCanPublish, viewerIsConsultant, paperId } = props;
+  const { groupId, versions, receipts, viewerId, viewerName, viewerIsStaff, viewerCanPublish, viewerIsConsultant, paperId } = props;
+  const qc = useQueryClient();
   const latest = versions[0];
   const [showHistory, setShowHistory] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [opening, setOpening] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const router = useRouter();
 
   async function openLatest() {
     if (!latest) return;
@@ -60,7 +67,12 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
       if (viewerIsStaff) {
         const { error } = await supabase.rpc("record_paper_view", { p_version_id: latest.id });
         if (error) throw error;
-        router.refresh();
+        const viewedAt = new Date().toISOString();
+        patchPaper(qc, groupId, (prev) => {
+          if (prev.versions[0]?.id !== latest.id) return prev;
+          const others = prev.receipts.filter((r) => r.viewerId !== viewerId && !(r.viewerId === undefined && r.viewerName === viewerName));
+          return { ...prev, receipts: [{ viewerId, viewerName, viewedAt }, ...others] };
+        });
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not open this paper.");
@@ -69,23 +81,45 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
     }
   }
 
+  const submitMutation = useMutation({
+    mutationFn: async () => {
+      if (!latest) throw new Error("No paper to submit.");
+      const now = new Date().toISOString();
+      const { error } = await createClient()
+        .from("paper_versions")
+        .update({ submitted_at: now })
+        .eq("id", latest.id)
+        .is("submitted_at", null);
+      if (error) throw error;
+      return now;
+    },
+    onMutate: async () => {
+      const key = queryKeys.paper(groupId);
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<PaperBundle>(key);
+      const now = new Date().toISOString();
+      patchPaper(qc, groupId, (prev) => ({
+        ...prev,
+        versions: prev.versions.map((v, i) => (i === 0 ? { ...v, submittedAt: now } : v)),
+      }));
+      return { previous };
+    },
+    onError: (error, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(queryKeys.paper(groupId), ctx.previous);
+      toast.error(error instanceof Error ? error.message : "Could not submit this version for review.");
+    },
+    onSuccess: (now) => {
+      patchPaper(qc, groupId, (prev) => ({
+        ...prev,
+        versions: prev.versions.map((v, i) => (i === 0 && v.id === latest?.id ? { ...v, submittedAt: now } : v)),
+      }));
+      toast.success("Submitted for review.");
+    },
+    onSettled: () => {},
+  });
+
   const status = latest ? viewStatus(receipts) : null;
   const canSubmit = !!latest && viewerCanPublish && !latest.submittedAt;
-
-  async function submitForReview() {
-    if (!latest) return;
-    setSubmitting(true);
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("paper_versions")
-      .update({ submitted_at: new Date().toISOString() })
-      .eq("id", latest.id)
-      .is("submitted_at", null);
-    setSubmitting(false);
-    if (error) return toast.error("Could not submit this version for review.");
-    toast.success("Submitted for review. Your adviser will be notified in their queue.");
-    router.refresh();
-  }
 
   return (
     <section aria-label="Pinned paper" className="sticky top-14 z-20 rounded-xl border border-border bg-surface">
@@ -136,11 +170,11 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
           )}
           {canSubmit && (
             <button
-              onClick={submitForReview}
-              disabled={submitting}
+              onClick={() => submitMutation.mutate()}
+              disabled={submitMutation.isPending}
               className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent px-3 text-sm font-medium text-accent hover:bg-surface-2 transition-colors disabled:opacity-60"
             >
-              {submitting && <Loader2 className="size-4 animate-spin" />} Submit for review
+              {submitMutation.isPending && <Loader2 className="size-4 animate-spin" />} Submit for review
             </button>
           )}
           {viewerCanPublish && paperId && (
@@ -158,10 +192,9 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
       {composerOpen && viewerCanPublish && paperId && (
         <VersionComposer
           groupId={groupId}
-          onDone={() => {
-            setComposerOpen(false);
-            router.refresh();
-          }}
+          nextVersionNo={(latest?.versionNo ?? 0) + 1}
+          viewerName={viewerName}
+          onDone={() => setComposerOpen(false)}
         />
       )}
 
@@ -203,7 +236,18 @@ function StatusLine({ status }: { status: ReturnType<typeof viewStatus> | null }
   );
 }
 
-function VersionComposer({ groupId, onDone }: { groupId: string; onDone: () => void }) {
+function VersionComposer({
+  groupId,
+  nextVersionNo,
+  viewerName,
+  onDone,
+}: {
+  groupId: string;
+  nextVersionNo: number;
+  viewerName: string;
+  onDone: () => void;
+}) {
+  const qc = useQueryClient();
   const [mode, setMode] = useState<"file" | "link">("file");
   const [notes, setNotes] = useState("");
   const [link, setLink] = useState("");
@@ -214,41 +258,95 @@ function VersionComposer({ groupId, onDone }: { groupId: string; onDone: () => v
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const supabase = createClient();
+    const key = queryKeys.paper(groupId);
+    const snapshot = qc.getQueryData<PaperBundle>(key);
+    const tempId = `temp-${crypto.randomUUID()}`;
+    const now = new Date().toISOString();
+
+    let validatedLink: string | null = null;
     if (mode === "file") {
       if (!file) return toast.error("Choose a PDF or DOCX file.");
       const problem = validatePaperFile(file);
       if (problem) return toast.error(problem);
-      setProgress("Uploading…");
-      const ext = PAPER_TYPES[file.type];
-      const path = `${groupId}/${crypto.randomUUID()}.${ext}`;
-      const { error } = await supabase.storage.from("papers").upload(path, file, { contentType: file.type, upsert: false });
-      if (error) {
-        setProgress(null);
-        return toast.error("Upload failed. Check your connection and try again. Nothing was saved.");
-      }
-      startTransition(async () => {
-        const res = await addPaperVersionAction({ groupId, kind: "file", storagePath: path, notes });
-        setProgress(null);
-        if (res.ok) {
-          toast.success(res.message ?? "Version published.");
-          onDone();
-        } else {
-          // The save failed after a successful upload, so remove the orphaned file.
-          const { error: rmErr } = await supabase.storage.from("papers").remove([path]);
-          toast.error(rmErr ? `${res.error} The uploaded file could not be removed. An admin cleanup will delete it.` : res.error);
-        }
-      });
     } else {
       const checked = validatePaperLink(link);
       if ("error" in checked) return toast.error(checked.error);
-      startTransition(async () => {
-        const res = await addPaperVersionAction({ groupId, kind: "link", externalUrl: checked.url, notes });
-        if (res.ok) {
-          toast.success(res.message ?? "Version published.");
-          onDone();
-        } else toast.error(res.error);
-      });
+      validatedLink = checked.url;
     }
+
+    const optimistic: PaperVersion = {
+      id: tempId,
+      versionNo: nextVersionNo,
+      kind: mode,
+      storagePath: null,
+      externalUrl: validatedLink,
+      notes: notes.trim(),
+      createdAt: now,
+      submittedAt: null,
+      uploadedBy: viewerName,
+      pending: true,
+    };
+
+    // Optimistically show the new version, then upload/save. Roll back the cache if saving fails.
+    qc.setQueryData<PaperBundle>(key, (prev) =>
+      prev ? { ...prev, versions: [optimistic, ...prev.versions], receipts: [] } : prev,
+    );
+    setProgress(mode === "file" ? "Uploading…" : "Publishing…");
+
+    let storagePath: string | null = null;
+    if (mode === "file" && file) {
+      const ext = PAPER_TYPES[file.type];
+      storagePath = `${groupId}/${crypto.randomUUID()}.${ext}`;
+      const { error } = await supabase.storage.from("papers").upload(storagePath, file, { contentType: file.type, upsert: false });
+      if (error) {
+        qc.setQueryData(key, snapshot);
+        setProgress(null);
+        toast.error("Upload failed. Check your connection and try again. Nothing was saved.");
+        return;
+      }
+    }
+
+    startTransition(async () => {
+      const res = await addPaperVersionAction({
+        groupId,
+        kind: mode,
+        storagePath: storagePath ?? undefined,
+        externalUrl: validatedLink ?? undefined,
+        notes: notes.trim(),
+      });
+      setProgress(null);
+      if (res.ok) {
+        const created = res.version;
+        qc.setQueryData<PaperBundle>(key, (prev) => {
+          if (!prev) return prev;
+          if (created) {
+            const confirmed: PaperVersion = {
+              id: created.id,
+              versionNo: created.versionNo,
+              kind: mode,
+              storagePath,
+              externalUrl: validatedLink,
+              notes: notes.trim(),
+              createdAt: created.createdAt,
+              submittedAt: null,
+              uploadedBy: viewerName,
+            };
+            return { ...prev, versions: [confirmed, ...prev.versions.filter((v) => v.id !== tempId && v.id !== confirmed.id)], receipts: [] };
+          }
+          return { ...prev, versions: prev.versions.map((v) => (v.id === tempId ? { ...v, pending: false } : v)) };
+        });
+        toast.success(res.message ?? "Version published.");
+        onDone();
+      } else {
+        qc.setQueryData(key, snapshot);
+        if (storagePath) {
+          const { error: rmErr } = await supabase.storage.from("papers").remove([storagePath]);
+          toast.error(rmErr ? `${res.error} The uploaded file could not be removed.` : res.error);
+        } else {
+          toast.error(res.error);
+        }
+      }
+    });
   }
 
   const busy = pending || progress !== null;

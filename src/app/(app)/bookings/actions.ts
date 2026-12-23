@@ -66,7 +66,10 @@ export async function cancelConsultationAction(id: string): Promise<PlainResult>
   return { ok: true };
 }
 
-export async function addConsultationNoteAction(consultationId: string, body: string): Promise<PlainResult> {
+export async function addConsultationNoteAction(
+  consultationId: string,
+  body: string,
+): Promise<{ ok: true; note?: { id: string; createdAt: string } } | { ok: false; error: string }> {
   if (!z.string().uuid().safeParse(consultationId).success) return { ok: false, error: "Invalid booking." };
   const text = body.trim();
   if (!text) return { ok: false, error: "Write something first." };
@@ -76,9 +79,11 @@ export async function addConsultationNoteAction(consultationId: string, body: st
   const { data: user } = await supabase.auth.getUser();
   if (!user.user) return { ok: false, error: "Sign in again to continue." };
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("consultation_notes")
-    .insert({ consultation_id: consultationId, author_id: user.user.id, body: text });
-  if (error) return { ok: false, error: "The note could not be saved." };
-  return { ok: true };
+    .insert({ consultation_id: consultationId, author_id: user.user.id, body: text })
+    .select("id, created_at")
+    .single();
+  if (error || !data) return { ok: false, error: "The note could not be saved." };
+  return { ok: true, note: { id: data.id, createdAt: data.created_at } };
 }

@@ -1,21 +1,22 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuCalendarClock as CalendarClock, LuLoaderCircle as Loader2, LuShieldAlert as ShieldAlert } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { bookConsultationAction } from "@/app/(app)/bookings/actions";
-import type { GroupOption } from "@/lib/booking/types";
+import type { ConsultationItem, GroupOption } from "@/lib/booking/types";
 import { ROLE_LABEL, type Role } from "@/lib/types";
 import { LocalTimeZone } from "@/components/ui/local-time";
+import { queryKeys } from "@/lib/query/keys";
+import { useRealtimeHandlers, type RealtimeHandler } from "@/lib/realtime/subscribe";
+import { useWorkspace } from "@/components/workspace/workspace-context";
 
 type Host = { host_id: string; host_name: string; host_role: Role; is_team: boolean };
 
-export function BookingPanel({ groups }: { groups: GroupOption[] }) {
-  const router = useRouter();
+export function BookingPanel({ groups, profileId }: { groups: GroupOption[]; profileId: string }) {
+  const { navigate } = useWorkspace();
   const qc = useQueryClient();
   const [groupId, setGroupId] = useState(groups[0].id);
   const [hostId, setHostId] = useState("");
@@ -25,11 +26,10 @@ export function BookingPanel({ groups }: { groups: GroupOption[] }) {
   const [room, setRoom] = useState("");
   const [onlineChoice, setOnlineChoice] = useState<"paste" | "internal" | "">("");
   const [link, setLink] = useState("");
-  const [pending, startTransition] = useTransition();
 
   const directory = useQuery({
-    queryKey: ["booking-directory", groupId],
-    staleTime: 3 * 60 * 1000,
+    queryKey: queryKeys.directory(groupId),
+    staleTime: 60_000,
     queryFn: async (): Promise<Host[]> => {
       const { data, error } = await createClient().rpc("booking_directory", { p_group_id: groupId });
       if (error) throw error;
@@ -38,9 +38,9 @@ export function BookingPanel({ groups }: { groups: GroupOption[] }) {
   });
 
   const slots = useQuery({
-    queryKey: ["booking-slots", hostId, duration],
+    queryKey: queryKeys.slots(hostId, duration),
     enabled: !!hostId,
-    staleTime: 3 * 60 * 1000,
+    staleTime: 60_000,
     queryFn: async (): Promise<string[]> => {
       const { data, error } = await createClient().rpc("booking_slots", { p_host: hostId, p_duration: duration });
       if (error) throw error;
@@ -49,19 +49,83 @@ export function BookingPanel({ groups }: { groups: GroupOption[] }) {
   });
 
   // Refresh the selected host's slots when they add availability or someone books/cancels.
-  const slotSpecs = useMemo<RealtimeSpec[]>(
+  const slotHandlers = useMemo<RealtimeHandler[]>(
     () =>
       hostId
         ? [
-            { table: "consultations", filter: `host_id=eq.${hostId}` },
-            { table: "availability_blocks", filter: `owner_id=eq.${hostId}` },
+            {
+              table: "consultations",
+              filter: `host_id=eq.${hostId}`,
+              onRow: () => qc.invalidateQueries({ queryKey: ["slots", hostId] }),
+            },
+            {
+              table: "availability_blocks",
+              filter: `owner_id=eq.${hostId}`,
+              onRow: () => qc.invalidateQueries({ queryKey: ["slots", hostId] }),
+            },
           ]
         : [],
-    [hostId],
+    [hostId, qc],
   );
-  useRealtimeSubscriptions("booking-slots", slotSpecs, () => {
-    if (hostId) qc.invalidateQueries({ queryKey: ["booking-slots", hostId] });
+  useRealtimeHandlers(`slots:${hostId || "none"}`, slotHandlers);
+
+  const bookMutation = useMutation({
+    mutationFn: async () => {
+      const res = await bookConsultationAction({
+        groupId,
+        hostId,
+        startsAt: slot,
+        durationMin: duration,
+        mode,
+        room,
+        onlineChoice: mode === "online" && onlineChoice ? onlineChoice : undefined,
+        meetingLink: link,
+      });
+      if (!res.ok) throw new Error(res.error);
+      return res;
+    },
+    onMutate: async () => {
+      const key = queryKeys.bookings(profileId);
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<ConsultationItem[]>(key);
+      const host = (directory.data ?? []).find((h) => h.host_id === hostId);
+      const optimistic: ConsultationItem = {
+        id: `temp-${crypto.randomUUID()}`,
+        startsAt: slot,
+        durationMin: duration,
+        mode,
+        room: mode === "face_to_face" ? room : null,
+        meetingLink: mode === "online" && onlineChoice === "paste" ? link : null,
+        linkSource: mode === "online" ? (onlineChoice === "internal" ? "internal" : onlineChoice === "paste" ? "pasted" : null) : null,
+        joinCode: null,
+        status: "booked",
+        hostId,
+        hostName: host?.host_name ?? "Host",
+        requesterId: profileId,
+        groupName: groups.find((g) => g.id === groupId)?.name ?? "Group",
+      };
+      qc.setQueryData<ConsultationItem[]>(key, (old = []) => [optimistic, ...old]);
+      return { previous, tempId: optimistic.id };
+    },
+    onError: (error, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(queryKeys.bookings(profileId), ctx.previous);
+      toast.error(error instanceof Error ? error.message : "Booking failed.");
+      slots.refetch();
+    },
+    onSuccess: (res, _v, ctx) => {
+      qc.setQueryData<ConsultationItem[]>(queryKeys.bookings(profileId), (old = []) => {
+        const temp = old.find((c) => c.id === ctx?.tempId);
+        const withoutTemp = old.filter((c) => c.id !== ctx?.tempId);
+        if (!temp || withoutTemp.some((c) => c.id === res.consultationId)) return withoutTemp;
+        return [{ ...temp, id: res.consultationId }, ...withoutTemp];
+      });
+      qc.invalidateQueries({ queryKey: ["slots"] });
+      toast.success("Consultation booked.");
+      navigate(`/bookings/${res.consultationId}`);
+    },
+    onSettled: () => {},
   });
+  const pending = bookMutation.isPending;
 
   const { team, others } = useMemo(() => {
     const list = directory.data ?? [];
@@ -85,27 +149,8 @@ export function BookingPanel({ groups }: { groups: GroupOption[] }) {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    startTransition(async () => {
-      const res = await bookConsultationAction({
-        groupId,
-        hostId,
-        startsAt: slot,
-        durationMin: duration,
-        mode,
-        room,
-        onlineChoice: mode === "online" && onlineChoice ? onlineChoice : undefined,
-        meetingLink: link,
-      });
-      if (res.ok) {
-        toast.success("Consultation booked.");
-        qc.invalidateQueries({ queryKey: ["my-consultations"] });
-        qc.invalidateQueries({ queryKey: ["booking-slots"] });
-        router.push(`/bookings/${res.consultationId}`);
-      } else {
-        toast.error(res.error);
-        slots.refetch();
-      }
-    });
+    if (pending) return;
+    bookMutation.mutate();
   }
 
   const canSubmit =

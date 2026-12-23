@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { queryKeys } from "@/lib/query/keys";
 import { LuLoaderCircle as Loader2, LuPlus as Plus, LuScanLine as ScanLine, LuTrash2 as Trash2, LuUpload as Upload } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { TIMETABLE_MAX_BYTES, TIMETABLE_MIME, type ScannedBlock } from "@/lib/ai/timetable";
@@ -14,7 +15,7 @@ const inputCls = "h-9 rounded-lg border border-border bg-surface px-2 text-sm ou
 type Stage = "idle" | "uploading" | "ready" | "scanning" | "review";
 
 export function TimetableScanner({ userId }: { userId: string }) {
-  const router = useRouter();
+  const qc = useQueryClient();
   const [stage, setStage] = useState<Stage>("idle");
   const [file, setFile] = useState<File | null>(null);
   const [path, setPath] = useState<string | null>(null);
@@ -85,7 +86,8 @@ export function TimetableScanner({ userId }: { userId: string }) {
       setFile(null);
       setPath(null);
       setBlocks([]);
-      router.refresh();
+      // Busy blocks are now saved; realtime patches the schedule cache with the new AI blocks.
+      qc.invalidateQueries({ queryKey: queryKeys.schedule(userId) });
     });
   }
 

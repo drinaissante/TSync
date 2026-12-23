@@ -1,24 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
-import { GROUPS_QUERY_KEY, useGroupsQuery } from "@/lib/hooks/use-groups-query";
+import { useGroupsQuery } from "@/lib/hooks/use-groups-query";
 import { BookingPanel } from "@/components/bookings/booking-panel";
 
 /**
- * Loads the groups for the booking form on the client so the page itself never waits on
- * Supabase. Shares the groups cache with the channels list.
+ * Loads the groups for the booking form from the shared channels cache so the page never
+ * waits on Supabase.
  */
-export function BookingsLoader() {
-  const qc = useQueryClient();
+export function BookingsLoader({ profileId }: { profileId: string }) {
   const { data, isPending, isError } = useGroupsQuery();
-
-  const specs = useMemo<RealtimeSpec[]>(
-    () => [{ table: "groups" }, { table: "group_members" }, { table: "group_consultants" }],
-    [],
-  );
-  useRealtimeSubscriptions("bookings-groups", specs, () => qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY }));
 
   if (isPending) {
     return (
@@ -37,7 +27,7 @@ export function BookingsLoader() {
   if (isError) {
     return (
       <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-4 text-sm text-danger">
-        Could not load your groups. Check your connection and reload to try again.
+        Could not load your groups. Check your connection and try again.
       </p>
     );
   }
@@ -51,5 +41,5 @@ export function BookingsLoader() {
     );
   }
 
-  return <BookingPanel groups={groups} />;
+  return <BookingPanel groups={groups} profileId={profileId} />;
 }

@@ -1,12 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { memo, type ReactNode, useMemo } from "react";
+import { memo, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
 import { LuFolderOpen as FolderOpen } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
 import { LocalTime } from "@/components/ui/local-time";
+import { queryKeys } from "@/lib/query/keys";
+import { useRealtimeHandlers, type RealtimeHandler } from "@/lib/realtime/subscribe";
+import { AcceptingToggle } from "@/components/dashboard/accepting-toggle";
+import { useWorkspace } from "@/components/workspace/workspace-context";
 
 const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
@@ -27,12 +29,11 @@ type Stats = {
   queue: QueueItem[];
 };
 
-const STATS_KEY = ["adviser-dashboard"] as const;
-
-export function DashboardView({ profileId, toggle }: { profileId: string; toggle: ReactNode }) {
+export function DashboardView({ profileId }: { profileId: string }) {
   const qc = useQueryClient();
+  const statsKey = useMemo(() => queryKeys.dashboard(profileId), [profileId]);
   const { data, isError } = useQuery({
-    queryKey: STATS_KEY,
+    queryKey: statsKey,
     // Refreshed at most every 3 minutes, and reused when switching tabs.
     staleTime: 3 * 60 * 1000,
     queryFn: async (): Promise<Stats> => {
@@ -44,16 +45,16 @@ export function DashboardView({ profileId, toggle }: { profileId: string; toggle
     },
   });
 
-  // Live metrics: refreshes when your bookings, papers, or view receipts change.
-  const specs = useMemo<RealtimeSpec[]>(
+  // Aggregate metrics are out of scope for field-level cache patching; debounce a single query refresh.
+  const handlers = useMemo<RealtimeHandler[]>(
     () => [
-      { table: "consultations", filter: `host_id=eq.${profileId}` },
-      { table: "paper_versions" },
-      { table: "paper_views", event: "INSERT" },
+      { table: "consultations", filter: `host_id=eq.${profileId}`, onRow: () => qc.invalidateQueries({ queryKey: statsKey }) },
+      { table: "paper_versions", onRow: () => qc.invalidateQueries({ queryKey: statsKey }) },
+      { table: "paper_views", event: "INSERT", onRow: () => qc.invalidateQueries({ queryKey: statsKey }) },
     ],
-    [profileId],
+    [profileId, qc, statsKey],
   );
-  useRealtimeSubscriptions("dashboard", specs, () => qc.invalidateQueries({ queryKey: STATS_KEY }), 500);
+  useRealtimeHandlers(`dashboard:${profileId}`, handlers);
 
   return (
     <div className="grid gap-6">
@@ -62,7 +63,7 @@ export function DashboardView({ profileId, toggle }: { profileId: string; toggle
           <p className="text-sm text-muted">Adviser dashboard</p>
           <h1 className="mt-1 text-3xl font-medium">This week</h1>
         </div>
-        {toggle}
+        <AcceptingToggle profileId={profileId} />
       </header>
 
       {isError && (
@@ -136,6 +137,7 @@ const MetricCard = memo(function MetricCard({
 });
 
 const QueueRow = memo(function QueueRow({ item }: { item: QueueItem }) {
+  const { navigate } = useWorkspace();
   const viewed = !!item.firstView;
   return (
     <li className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -155,13 +157,13 @@ const QueueRow = memo(function QueueRow({ item }: { item: QueueItem }) {
           )}
         </p>
       </div>
-      <Link
-        href={`/groups/${item.groupId}`}
-        prefetch={false}
+      <button
+        type="button"
+        onClick={() => navigate(`/groups/${item.groupId}`)}
         className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2 transition-colors"
       >
         Open channel
-      </Link>
+      </button>
     </li>
   );
 });

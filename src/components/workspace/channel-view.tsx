@@ -1,0 +1,132 @@
+"use client";
+
+import { useChannelQuery, useMessagesQuery, usePaperQuery } from "@/lib/query/channels";
+import { useChannelRealtime, usePaperRealtime } from "@/lib/realtime/workspace-realtime";
+import { PinnedPaper } from "@/components/channel/pinned-paper";
+import { MessageThread } from "@/components/channel/message-thread";
+import { InviteLinksPanel } from "@/components/channel/invite-links-panel";
+import { ChannelLoading } from "@/components/ui/skeletons";
+import { ROLE_LABEL } from "@/lib/types";
+import { useWorkspace, type WorkspaceUser } from "@/components/workspace/workspace-context";
+
+export function ChannelView({ channelId, user }: { channelId: string; user: WorkspaceUser }) {
+  const { navigate } = useWorkspace();
+  const channelQ = useChannelQuery(channelId);
+  const paperQ = usePaperQuery(channelId);
+  const messagesQ = useMessagesQuery(channelId);
+
+  useChannelRealtime(channelId);
+  const latestId = paperQ.data?.versions[0]?.id ?? null;
+  usePaperRealtime(channelId, paperQ.data?.paperId ?? null, latestId);
+
+  if (channelQ.isPending) return <ChannelLoading />;
+  if (channelQ.isError) {
+    return (
+      <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-4 text-sm text-danger">
+        Could not load this channel. Check your connection and try again.
+      </p>
+    );
+  }
+  if (!channelQ.data) {
+    return (
+      <div className="grid place-items-center gap-2 rounded-xl border border-dashed border-border p-10 text-center">
+        <p className="font-serif text-lg font-medium">Channel not found</p>
+        <p className="text-sm text-muted">It may have been removed, or you no longer have access.</p>
+        <button type="button" onClick={() => navigate("/groups")} className="mt-2 text-sm font-medium text-accent underline underline-offset-2">
+          Back to channels
+        </button>
+      </div>
+    );
+  }
+
+  const { group, members, consultants } = channelQ.data;
+  const staff = group.adviser_id === user.id || group.co_adviser_id === user.id;
+  const myMembership = members.find((m) => m.id === user.id);
+  const isLeader = myMembership?.subRole === "leader";
+  const isMember = !!myMembership;
+  const isConsultant = user.role === "consultant" && !staff && !isMember;
+  const paper = paperQ.data;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
+      <section className="min-w-0 grid gap-4">
+        <header>
+          <p className="text-sm text-muted">Thesis group</p>
+          <h1 className="mt-1 text-2xl font-medium tracking-tight truncate">{group.name}</h1>
+          <p className="mt-1 text-sm text-muted line-clamp-2">{group.thesis_title || "Thesis title not set yet"}</p>
+        </header>
+
+        {paperQ.isPending ? (
+          <div className="skeleton h-28 w-full rounded-xl" aria-hidden="true" />
+        ) : (
+          <PinnedPaper
+            groupId={group.id}
+            paperId={paper?.paperId ?? null}
+            versions={paper?.versions ?? []}
+            receipts={paper?.receipts ?? []}
+            viewerId={user.id}
+            viewerName={user.fullName}
+            viewerIsStaff={staff}
+            viewerCanPublish={isMember}
+            viewerIsConsultant={isConsultant}
+          />
+        )}
+
+        <MessageThread
+          groupId={group.id}
+          viewerId={user.id}
+          viewerName={user.fullName}
+          messages={messagesQ.data ?? []}
+          isPending={messagesQ.isPending}
+        />
+      </section>
+
+      <aside className="grid gap-4 content-start">
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <h2 className="text-sm font-medium">
+            Members <span className="font-normal tabular-nums text-muted">{members.length}</span>
+          </h2>
+          <ul className="mt-3 grid gap-2">
+            {members.map((m) => (
+              <li key={m.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="truncate">
+                  {m.name}
+                  {m.id === user.id && <span className="text-muted"> (you)</span>}
+                </span>
+                <span className="shrink-0 text-xs text-muted">
+                  {m.subRole === "leader" ? "Leader" : m.role === "advisee" ? "Member" : ROLE_LABEL[m.role]}
+                </span>
+              </li>
+            ))}
+            {group.pending_member_names.map((n) => (
+              <li key={n} className="flex items-center justify-between gap-2 text-sm text-muted">
+                <span className="truncate">{n}</span>
+                <span className="shrink-0 text-xs">Not joined</span>
+              </li>
+            ))}
+          </ul>
+          {consultants.length > 0 && (
+            <p className="mt-4 border-t border-border pt-3 text-xs text-muted">Consultant: {consultants.join(", ")}</p>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-4 grid gap-2">
+          <h2 className="text-sm font-medium">Quick actions</h2>
+          <button
+            type="button"
+            onClick={() => navigate("/bookings")}
+            className="flex items-center rounded-lg px-2 py-2 text-left text-sm text-accent hover:bg-surface-2 transition-colors"
+          >
+            Book a consultation
+          </button>
+          {staff && (
+            <p className="rounded-lg bg-surface-2 px-2 py-1.5 text-xs">
+              Consultant code: <span className="font-mono font-medium select-all">{group.share_slug}</span>
+            </p>
+          )}
+          {(staff || isLeader) && <InviteLinksPanel groupId={group.id} userId={user.id} leaderOnly={!staff} />}
+        </div>
+      </aside>
+    </div>
+  );
+}

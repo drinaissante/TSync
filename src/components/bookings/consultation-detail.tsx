@@ -1,71 +1,80 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { memo, useCallback, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
+import { memo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuArrowLeft as ArrowLeft, LuCalendarClock as CalendarClock, LuLoaderCircle as Loader2, LuMapPin as MapPin, LuSend as Send, LuVideo as Video } from "react-icons/lu";
-import { createClient } from "@/lib/supabase/client";
 import { addConsultationNoteAction, cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import type { ConsultationItem } from "@/lib/booking/types";
 import { LocalTime } from "@/components/ui/local-time";
 import { useNow } from "@/lib/hooks/use-now";
+import { queryKeys } from "@/lib/query/keys";
+import type { NoteRow } from "@/lib/query/workspace";
+import { useNotesQuery } from "@/lib/query/workspace";
+import { useConsultationDetailRealtime } from "@/lib/realtime/workspace-realtime";
+import { useWorkspace } from "@/components/workspace/workspace-context";
 
 const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", dateStyle: "medium", timeStyle: "short" };
 const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
-export type NoteItem = { id: string; body: string; createdAt: string; authorId: string; authorName: string };
+export type NoteItem = NoteRow;
 
 type Props = {
   item: ConsultationItem;
   viewerId: string;
-  initialNotes: NoteItem[];
+  viewerName: string;
   isInternalPage?: boolean;
 };
 
-export function ConsultationDetail({ item, viewerId, initialNotes, isInternalPage }: Props) {
+export function ConsultationDetail({ item, viewerId, viewerName, isInternalPage }: Props) {
   const qc = useQueryClient();
-  const router = useRouter();
-  const [cancelled, setCancelled] = useState(item.status === "cancelled");
+  const { navigate } = useWorkspace();
+  const [optimisticCancelled, setOptimisticCancelled] = useState(false);
+  const cancelled = optimisticCancelled || item.status === "cancelled";
+  useConsultationDetailRealtime(item.id);
 
-  const noteSpecs = useMemo<RealtimeSpec[]>(
-    () => [{ table: "consultation_notes", filter: `consultation_id=eq.${item.id}` }],
-    [item.id],
-  );
-  useRealtimeSubscriptions("consultation-notes-rt", noteSpecs, () => {
-    qc.invalidateQueries({ queryKey: ["consultation-notes", item.id] });
-  });
-
-  const rowSpecs = useMemo<RealtimeSpec[]>(
-    () => [{ table: "consultations", event: "UPDATE", filter: `id=eq.${item.id}` }],
-    [item.id],
-  );
-  useRealtimeSubscriptions("consultation-row-rt", rowSpecs, () => router.refresh(), 400);
-
-  const [cancelling, setCancelling] = useState(false);
   const now = useNow();
   const isUpcoming = now > 0 && new Date(item.startsAt).getTime() > now;
   const canCancel = !cancelled && isUpcoming;
 
-  async function cancel() {
+  const cancelMutation = useMutation({
+    mutationFn: async () => {
+      const res = await cancelConsultationAction(item.id);
+      if (!res.ok) throw new Error(res.error);
+      return res;
+    },
+    onMutate: async () => {
+      const key = queryKeys.booking(item.id);
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<ConsultationItem | null>(key);
+      setOptimisticCancelled(true);
+      return { previous };
+    },
+    onError: (error, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(queryKeys.booking(item.id), ctx.previous);
+      setOptimisticCancelled(false);
+      toast.error(error instanceof Error ? error.message : "Could not cancel this consultation.");
+    },
+    onSuccess: () => toast.success("Consultation cancelled."),
+    onSettled: () => {},
+  });
+
+  function cancel() {
+    if (cancelMutation.isPending) return;
     if (!window.confirm("Cancel this consultation? The slot will be released.")) return;
-    setCancelling(true);
-    const res = await cancelConsultationAction(item.id);
-    setCancelling(false);
-    if (res.ok) {
-      setCancelled(true);
-      toast.success("Consultation cancelled.");
-    } else toast.error(res.error);
+    cancelMutation.mutate();
   }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
       <section className="grid content-start gap-4 rounded-xl border border-border bg-surface p-5">
-        <Link href="/bookings" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
+        <button
+          type="button"
+          onClick={() => navigate("/bookings")}
+          className="inline-flex w-fit items-center gap-1 text-sm text-muted hover:text-fg transition-colors"
+        >
           <ArrowLeft className="size-4" /> All consultations
-        </Link>
+        </button>
         <div>
           <p className="text-sm text-muted">{item.groupName}</p>
           <h1 className={`mt-1 text-2xl font-medium tracking-tight ${cancelled ? "line-through opacity-70" : ""}`}>
@@ -120,15 +129,15 @@ export function ConsultationDetail({ item, viewerId, initialNotes, isInternalPag
         {canCancel && (
           <button
             onClick={cancel}
-            disabled={cancelling}
+            disabled={cancelMutation.isPending}
             className="mt-2 inline-flex h-10 w-fit items-center gap-2 rounded-lg border border-danger/40 px-4 text-sm font-medium text-danger disabled:opacity-60"
           >
-            {cancelling && <Loader2 className="size-4 animate-spin" />} Cancel consultation
+            {cancelMutation.isPending && <Loader2 className="size-4 animate-spin" />} Cancel consultation
           </button>
         )}
       </section>
 
-      <NotesThread consultationId={item.id} viewerId={viewerId} initialNotes={initialNotes} readOnly={cancelled} />
+      <NotesThread consultationId={item.id} viewerId={viewerId} viewerName={viewerName} readOnly={cancelled} />
     </div>
   );
 }
@@ -136,48 +145,35 @@ export function ConsultationDetail({ item, viewerId, initialNotes, isInternalPag
 const NotesThread = memo(function NotesThread({
   consultationId,
   viewerId,
-  initialNotes,
+  viewerName,
   readOnly,
 }: {
   consultationId: string;
   viewerId: string;
-  initialNotes: NoteItem[];
+  viewerName: string;
   readOnly: boolean;
 }) {
-  const { data: notes = [] } = useQuery({
-    queryKey: ["consultation-notes", consultationId],
-    initialData: initialNotes,
-    staleTime: 3 * 60 * 1000,
-    queryFn: async (): Promise<NoteItem[]> => {
-      const { data, error } = await createClient()
-        .from("consultation_notes")
-        .select("id, body, created_at, author_id, profiles(full_name)")
-        .eq("consultation_id", consultationId)
-        .order("created_at", { ascending: true })
-        .limit(200);
-      if (error) throw error;
-      return (data ?? []).map((n: { id: string; body: string; created_at: string; author_id: string; profiles: unknown }) => ({
-        id: n.id,
-        body: n.body,
-        createdAt: n.created_at,
-        authorId: n.author_id,
-        authorName: (n.profiles as { full_name: string } | null)?.full_name ?? "Participant",
-      }));
-    },
-  });
+  const { data: notes = [], isPending, isError } = useNotesQuery(consultationId);
 
   return (
     <section aria-label="Meeting notes" className="flex min-h-[24rem] flex-col rounded-xl border border-border bg-surface">
       <header className="border-b border-border px-4 py-3 text-sm font-medium">Meeting notes</header>
       <div className="flex-1 space-y-3 overflow-y-auto p-4 max-h-[60vh]">
-
-        {notes.length === 0 && <p className="py-8 text-center text-sm text-muted">No notes yet. Add agenda items or outcomes below.</p>}
+        {isPending && <div className="skeleton h-16 w-2/3" />}
+        {isError && <p className="text-sm text-danger">Could not load notes.</p>}
+        {!isPending && !isError && notes.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted">No notes yet. Add agenda items or outcomes below.</p>
+        )}
         {notes.map((n) => (
           <article key={n.id} className={`flex flex-col gap-1 ${n.authorId === viewerId ? "items-end" : "items-start"}`}>
             <p className="text-[11px] text-muted">
               {n.authorId === viewerId ? "You" : n.authorName} · <LocalTime value={n.createdAt} options={STAMP} />
             </p>
-            <p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${n.authorId === viewerId ? "bg-accent text-accent-fg" : "bg-surface-2"}`}>
+            <p
+              className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${
+                n.authorId === viewerId ? "bg-accent text-accent-fg" : "bg-surface-2"
+              } ${n.id.startsWith("temp-") ? "opacity-60" : ""}`}
+            >
               {n.body}
             </p>
           </article>
@@ -186,28 +182,64 @@ const NotesThread = memo(function NotesThread({
       {readOnly ? (
         <p className="border-t border-border p-3 text-xs text-muted">Notes are closed for cancelled consultations.</p>
       ) : (
-        <NoteComposer consultationId={consultationId} />
+        <NoteComposer consultationId={consultationId} viewerId={viewerId} viewerName={viewerName} />
       )}
     </section>
   );
 });
 
-/** Leaf component: keystrokes stay here and never re-render the notes list. */
-const NoteComposer = memo(function NoteComposer({ consultationId }: { consultationId: string }) {
+const NoteComposer = memo(function NoteComposer({
+  consultationId,
+  viewerId,
+  viewerName,
+}: {
+  consultationId: string;
+  viewerId: string;
+  viewerName: string;
+}) {
   const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
   const qc = useQueryClient();
+  const key = queryKeys.notes(consultationId);
 
-  const send = useCallback(async () => {
+  const mutation = useMutation({
+    mutationFn: async ({ body }: { body: string; tempId: string }) => {
+      const res = await addConsultationNoteAction(consultationId, body);
+      if (!res.ok) throw new Error(res.error);
+      return res;
+    },
+    onMutate: async ({ body, tempId }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<NoteRow[]>(key);
+      const optimistic: NoteRow = {
+        id: tempId,
+        body,
+        createdAt: new Date().toISOString(),
+        authorId: viewerId,
+        authorName: viewerName,
+      };
+      qc.setQueryData<NoteRow[]>(key, (old = []) => [...old, optimistic]);
+      setText("");
+      return { previous, tempId };
+    },
+    onError: (error, vars, ctx) => {
+      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      setText(vars.body);
+      toast.error(error instanceof Error ? error.message : "The note could not be saved.");
+    },
+    onSuccess: (res, _vars, ctx) => {
+      const note = res.note;
+      qc.setQueryData<NoteRow[]>(key, (old = []) =>
+        old.map((n) => (n.id === ctx?.tempId && note ? { ...n, id: note.id, createdAt: note.createdAt } : n)),
+      );
+    },
+    onSettled: () => {},
+  });
+
+  function send() {
     const body = text.trim();
-    if (!body || sending) return;
-    setSending(true);
-    const res = await addConsultationNoteAction(consultationId, body);
-    setSending(false);
-    if (!res.ok) return toast.error(res.error);
-    setText("");
-    qc.invalidateQueries({ queryKey: ["consultation-notes", consultationId] });
-  }, [consultationId, qc, sending, text]);
+    if (!body || mutation.isPending) return;
+    mutation.mutate({ body, tempId: `temp-${crypto.randomUUID()}` });
+  }
 
   return (
     <form
@@ -235,11 +267,11 @@ const NoteComposer = memo(function NoteComposer({ consultationId }: { consultati
       />
       <button
         type="submit"
-        disabled={sending || !text.trim()}
+        disabled={mutation.isPending || !text.trim()}
         aria-label="Save note"
         className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg disabled:opacity-50"
       >
-        {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+        {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
       </button>
     </form>
   );

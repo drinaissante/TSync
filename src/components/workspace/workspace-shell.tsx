@@ -1,0 +1,466 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { LuEllipsisVertical as MoreVertical, LuLogOut as LogOut, LuX as X } from "react-icons/lu";
+import { navForRole, type NavItem } from "@/lib/nav";
+import { ROLE_LABEL, APP_VERSION } from "@/lib/types";
+import { THEMES } from "@/lib/theme";
+import { useTheme } from "@/components/providers";
+import { signOutAction } from "@/app/(auth)/actions";
+import { WorkspaceContext, type WorkspaceUser } from "@/components/workspace/workspace-context";
+import { ChannelView } from "@/components/workspace/channel-view";
+import {
+  AdminScreen,
+  BookingDetailScreen,
+  BookingsScreen,
+  ChangelogScreen,
+  ChannelsView,
+  DashboardScreen,
+  GuideScreen,
+  InvitesScreen,
+  JoinScreen,
+  NotFoundScreen,
+  ProfileScreen,
+  RequestsScreen,
+  ScheduleScreen,
+} from "@/components/workspace/views";
+import { prefetchChannel, useChannelsQuery } from "@/lib/query/channels";
+import { queryKeys } from "@/lib/query/keys";
+import { useRealtimeHandlers, type RealtimeHandler } from "@/lib/realtime/subscribe";
+import { createClient } from "@/lib/supabase/client";
+
+const PRIMARY_SLOTS = 3;
+
+type Parsed = { view: string; param?: string };
+
+function parsePath(path: string): Parsed {
+  const clean = path.split("?")[0].replace(/\/+$/, "") || "/";
+  if (clean === "/dashboard") return { view: "dashboard" };
+  if (clean === "/groups") return { view: "channels" };
+  if (clean.startsWith("/groups/")) return { view: "channel", param: decodeURIComponent(clean.slice("/groups/".length)) };
+  if (clean === "/schedule") return { view: "schedule" };
+  if (clean === "/bookings") return { view: "bookings" };
+  if (clean.startsWith("/bookings/")) return { view: "booking", param: decodeURIComponent(clean.slice("/bookings/".length)) };
+  if (clean.startsWith("/join/")) return { view: "join", param: decodeURIComponent(clean.slice("/join/".length)) };
+  if (clean === "/requests") return { view: "requests" };
+  if (clean === "/invites") return { view: "invites" };
+  if (clean === "/profile") return { view: "profile" };
+  if (clean === "/admin") return { view: "admin" };
+  if (clean === "/guide") return { view: "guide" };
+  if (clean === "/changelog") return { view: "changelog" };
+  return { view: "not-found" };
+}
+
+export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
+  const initial = usePathname();
+  const [path, setPath] = useState(() => initial || "/dashboard");
+
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname + window.location.search);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const navigate = useCallback((next: string, opts?: { replace?: boolean }) => {
+    if (opts?.replace) window.history.replaceState(null, "", next);
+    else window.history.pushState(null, "", next);
+    setPath(next);
+    window.scrollTo(0, 0);
+  }, []);
+
+  const nav = useMemo(() => ({ path, navigate }), [path, navigate]);
+  const parsed = useMemo(() => parsePath(path), [path]);
+
+  useChannelsListRealtime(user.id);
+
+  return (
+    <WorkspaceContext.Provider value={nav}>
+      <div className="min-h-dvh flex flex-col">
+        <div className="flex flex-1">
+          <aside className="hidden md:flex w-60 shrink-0 flex-col gap-1 border-r border-border bg-surface px-4 py-5 sticky top-0 h-dvh">
+            <button type="button" onClick={() => navigate("/dashboard")} className="flex items-baseline gap-2 text-left">
+              <span className="font-serif text-xl font-medium tracking-tight">TSync</span>
+              <span className="text-[11px] text-muted">Thesis workspace</span>
+            </button>
+
+            <nav aria-label="Primary" className="mt-7 flex flex-col gap-0.5">
+              {navForRole(user.role, user.isSuperadmin).map((item) => (
+                <NavButton key={item.href} item={item} path={path} onNavigate={navigate} />
+              ))}
+            </nav>
+
+            <div className="mt-6 min-h-0 flex-1 overflow-y-auto">
+              <SidebarChannels path={path} onNavigate={navigate} />
+            </div>
+
+            <div className="mt-3 shrink-0">
+              <ThemePicker />
+            </div>
+          </aside>
+
+          <div className="flex-1 min-w-0 flex flex-col">
+            <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-surface/90 backdrop-blur px-4 h-14">
+              <div className="md:hidden">
+                <button type="button" onClick={() => navigate("/dashboard")} className="font-serif text-xl font-medium tracking-tight">
+                  TSync
+                </button>
+              </div>
+              <div className="hidden md:block text-xs text-muted">Signed in as</div>
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="min-w-0 text-right">
+                  <p className="text-sm font-medium truncate max-w-40">{user.fullName}</p>
+                  <p className="text-xs text-muted">{ROLE_LABEL[user.role]}</p>
+                </div>
+                <form action={signOutAction}>
+                  <button
+                    className="grid place-items-center size-9 rounded-lg border border-border hover:bg-surface-2 transition-colors"
+                    aria-label="Sign out"
+                    title="Sign out"
+                  >
+                    <LogOut className="size-4" />
+                  </button>
+                </form>
+              </div>
+            </header>
+
+            <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-7 pb-28 md:pb-12">
+              <WorkspaceView parsed={parsed} user={user} />
+            </main>
+
+            <footer className="border-t border-border bg-surface mt-auto">
+              <div className="mx-auto max-w-6xl px-4 py-3 pb-24 md:pb-3 flex flex-col gap-1 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between">
+                <p>
+                  © <span suppressHydrationWarning>{new Date().getFullYear()}</span> TSync · <span className="font-mono">v{APP_VERSION}</span> ·{" "}
+                  <button type="button" onClick={() => navigate("/changelog")} className="underline underline-offset-2 hover:text-fg">
+                    Changelog
+                  </button>
+                </p>
+                <p>Timetable scanning sends the file to Google Gemini. Meeting codes are generated only when you choose it.</p>
+              </div>
+            </footer>
+          </div>
+        </div>
+
+        <MobileDock path={path} user={user} onNavigate={navigate} />
+      </div>
+    </WorkspaceContext.Provider>
+  );
+}
+
+function WorkspaceView({ parsed, user }: { parsed: Parsed; user: WorkspaceUser }) {
+  switch (parsed.view) {
+    case "dashboard":
+      return <DashboardScreen user={user} />;
+    case "channels":
+      return <ChannelsView />;
+    case "channel":
+      return parsed.param ? <ChannelView channelId={parsed.param} user={user} /> : <NotFoundScreen />;
+    case "schedule":
+      return <ScheduleScreen user={user} />;
+    case "bookings":
+      return <BookingsScreen user={user} />;
+    case "booking":
+      return parsed.param ? <BookingDetailScreen id={parsed.param} user={user} /> : <NotFoundScreen />;
+    case "join":
+      return parsed.param ? <JoinScreen code={parsed.param} user={user} /> : <NotFoundScreen />;
+    case "requests":
+      return <RequestsScreen user={user} />;
+    case "invites":
+      return <InvitesScreen user={user} />;
+    case "profile":
+      return <ProfileScreen user={user} />;
+    case "admin":
+      return <AdminScreen user={user} />;
+    case "guide":
+      return <GuideScreen user={user} />;
+    case "changelog":
+      return <ChangelogScreen />;
+    default:
+      return <NotFoundScreen />;
+  }
+}
+
+function NavButton({
+  item,
+  path,
+  onNavigate,
+}: {
+  item: NavItem;
+  path: string;
+  onNavigate: (path: string) => void;
+}) {
+  const active = path === item.href || path.startsWith(item.href + "/");
+  const Icon = item.icon;
+  return (
+    <button
+      type="button"
+      onClick={() => onNavigate(item.href)}
+      aria-current={active ? "page" : undefined}
+      className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors ${
+        active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"
+      }`}
+    >
+      <Icon className={`size-4 shrink-0 ${active ? "text-accent" : ""}`} />
+      {item.label}
+    </button>
+  );
+}
+
+function SidebarChannels({ path, onNavigate }: { path: string; onNavigate: (path: string) => void }) {
+  const qc = useQueryClient();
+  const { data, isPending } = useChannelsQuery();
+
+  return (
+    <div className="grid gap-1">
+      <p className="px-2.5 text-xs font-medium text-muted">Channels</p>
+      {isPending ? (
+        <div className="grid gap-1" aria-hidden="true">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="skeleton h-8" />
+          ))}
+        </div>
+      ) : (data ?? []).length === 0 ? (
+        <p className="px-2.5 py-1 text-xs text-muted">No channels yet.</p>
+      ) : (
+        <ul className="grid gap-0.5">
+          {(data ?? []).map((c) => {
+            const href = `/groups/${c.id}`;
+            const active = path === href;
+            return (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(href)}
+                  onMouseEnter={() => prefetchChannel(qc, c.id)}
+                  onFocus={() => prefetchChannel(qc, c.id)}
+                  onTouchStart={() => prefetchChannel(qc, c.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex h-9 w-full items-center rounded-lg px-2.5 text-left text-sm transition-colors ${
+                    active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"
+                  }`}
+                >
+                  <span className="truncate">{c.name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function MobileDock({
+  path,
+  user,
+  onNavigate,
+}: {
+  path: string;
+  user: WorkspaceUser;
+  onNavigate: (path: string) => void;
+}) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [shownPath, setShownPath] = useState(path);
+  const items = useMemo(() => navForRole(user.role, user.isSuperadmin), [user.role, user.isSuperadmin]);
+  const primary = items.slice(0, PRIMARY_SLOTS);
+  const overflow = items.slice(PRIMARY_SLOTS);
+  const { data: channels } = useChannelsQuery();
+
+  if (shownPath !== path) {
+    setShownPath(path);
+    setMoreOpen(false);
+  }
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMoreOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [moreOpen]);
+
+  return (
+    <>
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
+      >
+        <ul className="grid grid-cols-4">
+          {primary.map((item) => {
+            const active = path === item.href || path.startsWith(item.href + "/");
+            const Icon = item.icon;
+            return (
+              <li key={item.href}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(item.href)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex w-full flex-col items-center gap-1 py-2.5 text-[11px] ${active ? "text-fg font-medium" : "text-muted"}`}
+                >
+                  <Icon className={`size-5 ${active ? "text-accent" : ""}`} />
+                  {item.label}
+                </button>
+              </li>
+            );
+          })}
+          <li>
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              className="w-full flex flex-col items-center gap-1 py-2.5 text-[11px] text-muted"
+            >
+              <MoreVertical className="size-5" />
+              More
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      {moreOpen && (
+        <div className="md:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="More">
+          <button className="absolute inset-0 bg-black/40" aria-label="Close" onClick={() => setMoreOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-xl">
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="font-serif text-lg">More</h2>
+              <button className="size-9 grid place-items-center rounded-lg hover:bg-surface-2" onClick={() => setMoreOpen(false)} aria-label="Close menu">
+                <X className="size-4" />
+              </button>
+            </div>
+            <ul className="grid gap-0.5">
+              {overflow.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.href}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(item.href)}
+                      className="flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm hover:bg-surface-2"
+                    >
+                      <Icon className="size-5 text-muted" />
+                      {item.label}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {(channels ?? []).length > 0 && (
+              <div className="mt-3 border-t border-border pt-3">
+                <p className="px-2.5 text-xs font-medium text-muted">Channels</p>
+                <ul className="mt-1 grid gap-0.5">
+                  {(channels ?? []).map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(`/groups/${c.id}`)}
+                        className="flex h-10 w-full items-center rounded-lg px-2.5 text-left text-sm hover:bg-surface-2"
+                      >
+                        <span className="truncate">{c.name}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="mt-3 border-t border-border pt-3">
+              <ThemePicker />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ThemePicker() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs font-medium text-muted">Theme</p>
+      <div role="radiogroup" aria-label="Theme" className="grid grid-cols-4 gap-0.5 rounded-lg bg-surface-2 p-0.5">
+        {THEMES.map((t) => (
+          <button
+            key={t.id}
+            role="radio"
+            aria-checked={theme === t.id}
+            onClick={() => setTheme(t.id)}
+            className={`rounded-md px-1 py-1.5 text-xs transition-colors ${
+              theme === t.id ? "bg-surface font-medium text-fg" : "text-muted hover:text-fg"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type ChannelListRow = { id: string; name: string; thesis_title: string };
+
+async function fetchChannelRow(id: string): Promise<ChannelListRow | null> {
+  const { data } = await createClient().from("groups").select("id, name, thesis_title").eq("id", id).maybeSingle();
+  return data ?? null;
+}
+
+function useChannelsListRealtime(userId: string) {
+  const qc = useQueryClient();
+  const key = queryKeys.channels;
+
+  const upsertChannel = (row: ChannelListRow | null) => {
+    if (!row) return;
+    qc.setQueryData<ChannelListRow[]>(key, (old = []) => {
+      const idx = old.findIndex((c) => c.id === row.id);
+      if (idx === -1) return [row, ...old];
+      return old.map((c) => (c.id === row.id ? row : c));
+    });
+  };
+  const removeChannel = (id?: string) => {
+    if (!id) return;
+    qc.setQueryData<ChannelListRow[]>(key, (old = []) => old.filter((c) => c.id !== id));
+  };
+
+  const handlers: RealtimeHandler[] = [
+    {
+      table: "groups",
+      onRow: async (p) => {
+        if (p.eventType === "DELETE") {
+          removeChannel((p.old as { id?: string }).id);
+          return;
+        }
+        const row = p.new as { id: string; name: string; thesis_title: string };
+        upsertChannel({ id: row.id, name: row.name, thesis_title: row.thesis_title });
+      },
+    },
+    {
+      table: "group_members",
+      onRow: async (p) => {
+        if (p.eventType === "DELETE") {
+          const old = p.old as { profile_id?: string; group_id?: string };
+          if (old.profile_id === userId) removeChannel(old.group_id);
+          return;
+        }
+        const row = p.new as { profile_id: string; group_id: string };
+        if (row.profile_id === userId) upsertChannel(await fetchChannelRow(row.group_id));
+      },
+    },
+    {
+      table: "group_consultants",
+      onRow: async (p) => {
+        if (p.eventType === "DELETE") {
+          const old = p.old as { consultant_id?: string; group_id?: string };
+          if (old.consultant_id === userId) removeChannel(old.group_id);
+          return;
+        }
+        const row = p.new as { consultant_id: string; group_id: string; status: string };
+        if (row.consultant_id !== userId) return;
+        if (row.status === "accepted") upsertChannel(await fetchChannelRow(row.group_id));
+        else removeChannel(row.group_id);
+      },
+    },
+  ];
+
+  useRealtimeHandlers(`channels-list:${userId}`, handlers);
+}

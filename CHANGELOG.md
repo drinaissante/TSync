@@ -3,6 +3,15 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.3.0]
+
+### Changed
+- Authenticated workspace now runs inside a persistent client `WorkspaceShell`: sidebar, channel list, header, dock and footer stay mounted, view switches sync the URL with `history.pushState`/`popstate`, and no server route navigation or blocking server data fetch runs between tabs and channels. `(app)` pages are thin route markers; the layout performs the single auth check.
+- Added central query keys (`src/lib/query/keys.ts`) and modular query hooks for channels, paper, messages, requests, invites, bookings, schedule, profile, users and notes. Sidebar channel items prefetch channel/paper/messages on hover or focus.
+- Realtime now patches the TanStack cache with `setQueryData` (id-deduped) for messages, paper versions and receipts, members/consultants, groups, requests, invites, bookings, consultation notes and schedule blocks. Removed cache invalidations and `router.refresh()` from live handlers.
+- Added optimistic `useMutation` flows with rollback and reconciliation for message send, request accept/reject, invite revoke, consultation book/cancel, note add, paper submit/publish, availability add/remove, accepting toggle and admin role change. Simple writes use the RLS-protected browser client; booking, timetable scan, paper publish and role set stay server actions.
+- Removed per-route loading skeletons and server view loaders; kept existing auth cookies, proxy, cron route and added a small `/api/changelog` route handler.
+
 ## [0.2.0]
 
 ### Changed

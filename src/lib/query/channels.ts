@@ -1,0 +1,183 @@
+"use client";
+
+import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { createClient } from "@/lib/supabase/client";
+import { queryKeys } from "@/lib/query/keys";
+import type { Role, SubRole } from "@/lib/types";
+import type { PaperVersion, ViewReceipt } from "@/components/channel/pinned-paper";
+import type { ChannelMessage } from "@/components/channel/message-thread";
+
+export type ChannelRow = {
+  id: string;
+  name: string;
+  thesis_title: string;
+  adviser_id: string;
+  co_adviser_id: string | null;
+  share_slug: string;
+  pending_member_names: string[];
+};
+
+export type ChannelMember = { id: string; name: string; role: Role; subRole: SubRole };
+
+export type ChannelBundle = {
+  group: ChannelRow;
+  members: ChannelMember[];
+  consultants: string[];
+};
+
+export async function fetchChannels() {
+  const { data, error } = await createClient()
+    .from("groups")
+    .select("id, name, thesis_title")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as { id: string; name: string; thesis_title: string }[];
+}
+
+export async function fetchChannel(channelId: string): Promise<ChannelBundle | null> {
+  const supabase = createClient();
+  const [groupRes, membersRes, consultantsRes] = await Promise.all([
+    supabase
+      .from("groups")
+      .select("id, name, thesis_title, adviser_id, co_adviser_id, share_slug, pending_member_names")
+      .eq("id", channelId)
+      .maybeSingle(),
+    supabase.from("group_members").select("sub_role, profiles(id, full_name, role)").eq("group_id", channelId),
+    supabase.from("group_consultants").select("status, profiles(full_name)").eq("group_id", channelId),
+  ]);
+  if (groupRes.error) throw groupRes.error;
+  if (!groupRes.data) return null;
+  if (membersRes.error) throw membersRes.error;
+  if (consultantsRes.error) throw consultantsRes.error;
+
+  const members: ChannelMember[] = (membersRes.data ?? []).map(
+    (m: { sub_role: string; profiles: unknown }) => {
+      const p = m.profiles as unknown as { id: string; full_name: string; role: Role };
+      return { id: p.id, name: p.full_name, role: p.role, subRole: m.sub_role as SubRole };
+    },
+  );
+  const consultants = (consultantsRes.data ?? [])
+    .filter((c: { status: string; profiles: unknown }) => c.status === "accepted")
+    .map((c: { status: string; profiles: unknown }) => (c.profiles as unknown as { full_name: string }).full_name);
+
+  return {
+    group: {
+      ...groupRes.data,
+      pending_member_names: (groupRes.data.pending_member_names ?? []) as string[],
+    } as ChannelRow,
+    members,
+    consultants,
+  };
+}
+
+export type PaperBundle = {
+  paperId: string | null;
+  versions: PaperVersion[];
+  receipts: ViewReceipt[];
+};
+
+export async function fetchPaper(channelId: string): Promise<PaperBundle> {
+  const supabase = createClient();
+  const { data: paper, error } = await supabase.from("papers").select("id").eq("group_id", channelId).maybeSingle();
+  if (error) throw error;
+  if (!paper) return { paperId: null, versions: [], receipts: [] };
+
+  const { data: vs, error: vErr } = await supabase
+    .from("paper_versions")
+    .select("id, version_no, storage_path, external_url, notes, created_at, submitted_at, profiles!paper_versions_uploaded_by_fkey(full_name)")
+    .eq("paper_id", paper.id)
+    .order("version_no", { ascending: false })
+    .limit(20);
+  if (vErr) throw vErr;
+
+  const versions: PaperVersion[] = (vs ?? []).map(
+    (v: {
+      id: string; version_no: number; storage_path: string | null; external_url: string | null;
+      notes: string; created_at: string; submitted_at: string | null; profiles: unknown;
+    }) => ({
+      id: v.id,
+      versionNo: v.version_no,
+      kind: v.storage_path ? "file" : "link",
+      storagePath: v.storage_path,
+      externalUrl: v.external_url,
+      notes: v.notes,
+      createdAt: v.created_at,
+      submittedAt: v.submitted_at,
+      uploadedBy: (v.profiles as unknown as { full_name: string } | null)?.full_name ?? "Unknown",
+    }),
+  );
+
+  let receipts: ViewReceipt[] = [];
+  if (versions[0]) {
+    const { data: views, error: wErr } = await supabase
+      .from("paper_views")
+      .select("viewer_id, viewed_at, profiles(full_name)")
+      .eq("version_id", versions[0].id)
+      .order("viewed_at", { ascending: false });
+    if (wErr) throw wErr;
+    receipts = (views ?? []).map((w: { viewer_id: string; viewed_at: string; profiles: unknown }) => ({
+      viewerId: w.viewer_id,
+      viewerName: (w.profiles as unknown as { full_name: string } | null)?.full_name ?? "Staff",
+      viewedAt: w.viewed_at,
+    }));
+  }
+  return { paperId: paper.id, versions, receipts };
+}
+
+export async function fetchMessages(channelId: string): Promise<ChannelMessage[]> {
+  const { data, error } = await createClient()
+    .from("messages")
+    .select("id, body, created_at, author_id, profiles(full_name)")
+    .eq("group_id", channelId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return (data ?? [])
+    .map((m: { id: string; body: string; created_at: string; author_id: string; profiles: unknown }) => ({
+      id: m.id,
+      body: m.body,
+      createdAt: m.created_at,
+      authorId: m.author_id,
+      authorName: (m.profiles as unknown as { full_name: string } | null)?.full_name ?? "Member",
+    }))
+    .reverse();
+}
+
+export function useChannelsQuery() {
+  return useQuery({
+    queryKey: queryKeys.channels,
+    staleTime: 60_000,
+    queryFn: fetchChannels,
+  });
+}
+
+export function useChannelQuery(channelId: string) {
+  return useQuery({
+    queryKey: queryKeys.channel(channelId),
+    staleTime: 5 * 60_000,
+    queryFn: () => fetchChannel(channelId),
+  });
+}
+
+export function usePaperQuery(channelId: string) {
+  return useQuery({
+    queryKey: queryKeys.paper(channelId),
+    staleTime: 5 * 60_000,
+    queryFn: () => fetchPaper(channelId),
+  });
+}
+
+export function useMessagesQuery(channelId: string) {
+  return useQuery({
+    queryKey: queryKeys.messages(channelId),
+    staleTime: 5 * 60_000,
+    queryFn: () => fetchMessages(channelId),
+  });
+}
+
+/** Warm the channel, paper and message caches on hover/focus so the first click paints instantly. */
+export function prefetchChannel(qc: QueryClient, channelId: string) {
+  void qc.prefetchQuery({ queryKey: queryKeys.channel(channelId), staleTime: 5 * 60_000, queryFn: () => fetchChannel(channelId) });
+  void qc.prefetchQuery({ queryKey: queryKeys.paper(channelId), staleTime: 5 * 60_000, queryFn: () => fetchPaper(channelId) });
+  void qc.prefetchQuery({ queryKey: queryKeys.messages(channelId), staleTime: 5 * 60_000, queryFn: () => fetchMessages(channelId) });
+}

@@ -1,43 +1,32 @@
 "use client";
 
-import Link from "next/link";
-import { memo, useState, useTransition } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { memo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { LuCheck as Check, LuInbox as Inbox, LuLoaderCircle as Loader2, LuX as X } from "react-icons/lu";
+import { LuCheck as Check, LuLoaderCircle as Loader2, LuX as X } from "react-icons/lu";
 import { decideRequestAction, requestGroupByCodeAction } from "@/app/(app)/requests/actions";
 import { LocalTime } from "@/components/ui/local-time";
+import { queryKeys } from "@/lib/query/keys";
+import type { RequestRow } from "@/lib/query/workspace";
+import { useWorkspace } from "@/components/workspace/workspace-context";
 
 const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
-export type InboxRequest = {
-  id: string;
-  kind: "adviser_request" | "consultant_request";
-  requesterName: string;
-  requesterEmail: string;
-  groupName: string;
-  thesisTitle: string;
-  abstract: string;
-  members: string[];
-  status: "pending" | "accepted" | "rejected";
-  decisionNote: string;
-  groupId: string | null;
-  createdAt: string;
-};
+export type InboxRequest = RequestRow;
 
-export function RequestInbox({ requests, isFaculty }: { requests: InboxRequest[]; isFaculty: boolean }) {
+export function RequestInbox({ requests, isFaculty, profileId }: { requests: InboxRequest[]; isFaculty: boolean; profileId: string }) {
   return (
     <div className="grid gap-6">
-      {!isFaculty && <ConsultantCodeForm />}
+      {!isFaculty && <ConsultantCodeForm profileId={profileId} />}
       {requests.length === 0 ? (
         <div className="grid place-items-center gap-2 rounded-xl border border-dashed border-border bg-surface p-10 text-center text-sm text-muted">
-          <Inbox className="size-8" />
-          <p>{isFaculty ? "No requests yet. Share the request page with students." : "You have not sent any requests yet."}</p>
+          <p className="font-serif text-lg font-medium text-fg">{isFaculty ? "No requests yet" : "No requests sent"}</p>
+          <p>{isFaculty ? "Share the request page with students." : "You have not sent any requests yet."}</p>
         </div>
       ) : (
         <ul className="grid gap-3">
           {requests.map((r) => (
-            <RequestCard key={r.id} request={r} isFaculty={isFaculty} />
+            <RequestCard key={r.id} request={r} isFaculty={isFaculty} profileId={profileId} />
           ))}
         </ul>
       )}
@@ -45,26 +34,45 @@ export function RequestInbox({ requests, isFaculty }: { requests: InboxRequest[]
   );
 }
 
-const RequestCard = memo(function RequestCard({ request: r, isFaculty }: { request: InboxRequest; isFaculty: boolean }) {
+const RequestCard = memo(function RequestCard({ request: r, isFaculty, profileId }: { request: InboxRequest; isFaculty: boolean; profileId: string }) {
   const qc = useQueryClient();
+  const { navigate } = useWorkspace();
   const [note, setNote] = useState("");
-  const [pending, startTransition] = useTransition();
-  const [local, setLocal] = useState<InboxRequest["status"] | null>(null);
-  const status = local ?? r.status;
+  const status = r.status;
+
+  const mutation = useMutation({
+    mutationFn: async (accept: boolean) => {
+      const res = await decideRequestAction(r.id, accept, note);
+      if (!res.ok) throw new Error(res.error);
+      return res;
+    },
+    onMutate: async (accept) => {
+      const key = queryKeys.requests(profileId);
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<InboxRequest[]>(key);
+      qc.setQueryData<InboxRequest[]>(key, (old = []) =>
+        old.map((x) => (x.id === r.id ? { ...x, status: accept ? "accepted" : "rejected", decisionNote: note } : x)),
+      );
+      return { previous };
+    },
+    onError: (error, _accept, ctx) => {
+      if (ctx?.previous) qc.setQueryData(queryKeys.requests(profileId), ctx.previous);
+      toast.error(error instanceof Error ? error.message : "Could not update this request.");
+    },
+    onSuccess: (res, accept) => {
+      qc.setQueryData<InboxRequest[]>(queryKeys.requests(profileId), (old = []) =>
+        old.map((x) => (x.id === r.id ? { ...x, status: accept ? "accepted" : "rejected", groupId: res.groupId ?? x.groupId } : x)),
+      );
+      toast.success(accept ? "Accepted. The channel is ready." : "Request declined.");
+    },
+    onSettled: () => {},
+  });
 
   function decide(accept: boolean) {
-    startTransition(async () => {
-      const res = await decideRequestAction(r.id, accept, note);
-      if (res.ok) {
-        setLocal(accept ? "accepted" : "rejected");
-        toast.success(accept ? "Accepted. The channel is ready." : "Request declined.");
-        qc.invalidateQueries({ queryKey: ["requests"] });
-        if (accept) qc.invalidateQueries({ queryKey: ["groups-list"] });
-      } else {
-        toast.error(res.error);
-      }
-    });
+    if (mutation.isPending) return;
+    mutation.mutate(accept);
   }
+  const pending = mutation.isPending;
 
   const tone =
     status === "accepted" ? "text-success" : status === "rejected" ? "text-danger" : "text-warning";
@@ -121,33 +129,44 @@ const RequestCard = memo(function RequestCard({ request: r, isFaculty }: { reque
       )}
 
       {status === "accepted" && r.groupId && (
-        <Link href={`/groups/${r.groupId}`} className="text-sm font-medium text-accent underline underline-offset-2">
+        <button
+          type="button"
+          onClick={() => navigate(`/groups/${r.groupId}`)}
+          className="w-fit text-sm font-medium text-accent underline underline-offset-2"
+        >
           Open channel
-        </Link>
+        </button>
       )}
     </li>
   );
 });
 
-function ConsultantCodeForm() {
+function ConsultantCodeForm({ profileId }: { profileId: string }) {
   const qc = useQueryClient();
   const [code, setCode] = useState("");
   const [note, setNote] = useState("");
-  const [pending, startTransition] = useTransition();
   const [sent, setSent] = useState(false);
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const res = await requestGroupByCodeAction(code, note);
+      if (!res.ok) throw new Error(res.error);
+      return res;
+    },
+    onSuccess: () => {
+      setSent(true);
+      setCode("");
+      setNote("");
+      toast.success("Request sent to the group's adviser.");
+      qc.invalidateQueries({ queryKey: queryKeys.requests(profileId) });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Could not send the request."),
+  });
+  const pending = mutation.isPending;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    startTransition(async () => {
-      const res = await requestGroupByCodeAction(code, note);
-      if (res.ok) {
-        setSent(true);
-        setCode("");
-        setNote("");
-        toast.success("Request sent to the group's adviser.");
-        qc.invalidateQueries({ queryKey: ["requests"] });
-      } else toast.error(res.error);
-    });
+    if (pending) return;
+    mutation.mutate();
   }
 
   return (

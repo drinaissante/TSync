@@ -1,21 +1,12 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { LuChevronRight as ChevronRight } from "react-icons/lu";
-import { useRealtimeSubscriptions, type RealtimeSpec } from "@/lib/realtime/use-realtime";
-import { GROUPS_QUERY_KEY, useGroupsQuery } from "@/lib/hooks/use-groups-query";
+import { useChannelsQuery } from "@/lib/query/channels";
+import { useWorkspace } from "@/components/workspace/workspace-context";
 
 export function GroupsLive() {
-  const qc = useQueryClient();
-  const { data, isPending, isError } = useGroupsQuery();
-
-  const specs = useMemo<RealtimeSpec[]>(
-    () => [{ table: "groups" }, { table: "group_members" }, { table: "group_consultants" }],
-    [],
-  );
-  useRealtimeSubscriptions("groups-list", specs, () => qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY }));
+  const { data, isPending, isError } = useChannelsQuery();
+  const { navigate } = useWorkspace();
 
   if (isPending) {
     return (
@@ -47,17 +38,17 @@ export function GroupsLive() {
     <ul className="grid gap-3 sm:grid-cols-2">
       {groups.map((g) => (
         <li key={g.id}>
-          <Link
-            href={`/groups/${g.id}`}
-            prefetch={false}
-            className="group flex items-center gap-3 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-accent/60"
+          <button
+            type="button"
+            onClick={() => navigate(`/groups/${g.id}`)}
+            className="group flex w-full items-center gap-3 rounded-xl border border-border bg-surface p-4 text-left transition-colors hover:border-accent/60"
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate font-serif text-lg font-medium leading-snug">{g.name}</span>
               <span className="mt-0.5 block truncate text-sm text-muted">{g.thesis_title || "Thesis title not set"}</span>
             </span>
             <ChevronRight className="size-4 shrink-0 text-muted" />
-          </Link>
+          </button>
         </li>
       ))}
     </ul>

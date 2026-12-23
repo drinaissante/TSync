@@ -94,6 +94,16 @@ Themes are defined as CSS custom properties in `src/app/globals.css`:
 
 To add a theme: add a `[data-theme="name"]` block in `globals.css`, then add its id and label to `THEMES` in `src/lib/theme.ts`.
 
+## Persistent workspace shell and client caching
+
+The authenticated workspace behaves like a client-side SPA without leaving Next.js:
+
+- `(app)/layout.tsx` is the only server boundary. It verifies the session once and mounts `WorkspaceShell` with `{id, role, fullName, isSuperadmin}`. All `(app)` route pages are thin markers so hard refreshes and deep links still resolve.
+- The shell keeps the sidebar, channel list, header, mobile dock and footer mounted. It parses `usePathname()`/`window.location` into a view, switches views with local state, and syncs the URL with `history.pushState` plus a `popstate` listener. No server navigation occurs between tabs or channels.
+- **Queries:** TanStack Query with keys in `src/lib/query/keys.ts`. Channel list and profile data use 60 s stale times; channel, paper, messages and profile bundles use 5 minutes. Sidebar channel buttons prefetch channel, paper and messages on hover/focus/touch.
+- **Realtime patching:** `useRealtimeHandlers` subscribes with `postgres_changes` filters and removes the channel on unmount. `workspace-realtime.ts` patches caches directly with `setQueryData` and id dedupe for messages, paper versions/receipts, members/consultants, groups, requests, invites, bookings, notes and schedule blocks. Channels are cleaned up with `removeChannel`. Dashboard aggregate stats are the only debounced query refresh.
+- **Optimistic updates:** message send, request accept/reject, invite revoke, consultation book/cancel, note add, paper submit/publish, availability add/remove, accepting toggle and admin role change patch the cache in `onMutate`, snapshot for rollback in `onError`, and reconcile in `onSuccess`/`onSettled`. Simple writes use the browser Supabase client under RLS; booking, timetable scanning, version publish and role changes stay server actions. Auth cookies, `proxy.ts`, `/api/cron` and `/api/changelog` stay server-side.
+
 ## Streaming and loading states
 
 Pages and navigation feel instant because every route returns its static frame first and streams the data-dependent parts afterward.

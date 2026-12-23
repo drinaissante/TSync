@@ -1,18 +1,22 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { AppShell } from "@/components/app-shell";
 import { getCurrentUser } from "@/lib/supabase/server";
-import { signOutAction } from "@/app/(auth)/actions";
+import { WorkspaceShell } from "@/components/workspace/workspace-shell";
 
+/**
+ * The only server boundary for the workspace: auth cookie check once, then a persistent
+ * client shell. Child route pages are thin markers; view switching happens client-side.
+ */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   await connection();
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (!user.confirmed) redirect("/login?error=confirm");
+  void children;
 
   return (
-    <AppShell role={user.role} isSuperadmin={user.isSuperadmin} displayName={user.fullName} signOutAction={signOutAction}>
-      {children}
-    </AppShell>
+    <WorkspaceShell
+      user={{ id: user.id, role: user.role, fullName: user.fullName, isSuperadmin: user.isSuperadmin }}
+    />
   );
 }

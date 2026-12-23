@@ -1,14 +1,15 @@
 "use client";
 
-import Link from "next/link";
-import { memo, useMemo, useState, useTransition } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { memo, useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuLoaderCircle as Loader2, LuMapPin as MapPin, LuVideo as Video } from "react-icons/lu";
 import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import type { ConsultationItem } from "@/lib/booking/types";
 import { LocalTime } from "@/components/ui/local-time";
 import { useNow } from "@/lib/hooks/use-now";
+import { queryKeys } from "@/lib/query/keys";
+import { useWorkspace } from "@/components/workspace/workspace-context";
 
 const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", dateStyle: "medium", timeStyle: "short" };
 
@@ -64,23 +65,45 @@ function Section({ title, empty, children }: { title: string; empty?: string; ch
 
 const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; viewerId: string }) {
   const qc = useQueryClient();
-  const [pending, startTransition] = useTransition();
+  const { navigate } = useWorkspace();
   const [cancelled, setCancelled] = useState(item.status === "cancelled");
   const now = useNow();
   const isHost = item.hostId === viewerId;
   const canCancel = now > 0 && !cancelled && new Date(item.startsAt).getTime() > now;
 
-  function cancel() {
-    if (!window.confirm("Cancel this consultation? The slot will be released.")) return;
-    startTransition(async () => {
+  const cancelMutation = useMutation({
+    mutationFn: async () => {
       const res = await cancelConsultationAction(item.id);
-      if (res.ok) {
-        setCancelled(true);
-        toast.success("Consultation cancelled.");
-        qc.invalidateQueries({ queryKey: ["my-consultations"] });
-        qc.invalidateQueries({ queryKey: ["booking-slots"] });
-      } else toast.error(res.error);
-    });
+      if (!res.ok) throw new Error(res.error);
+      return res;
+    },
+    onMutate: async () => {
+      const key = queryKeys.bookings(viewerId);
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<ConsultationItem[]>(key);
+      qc.setQueryData<ConsultationItem[]>(key, (old = []) =>
+        old.map((x) => (x.id === item.id ? { ...x, status: "cancelled" } : x)),
+      );
+      setCancelled(true);
+      return { previous };
+    },
+    onError: (error, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(queryKeys.bookings(viewerId), ctx.previous);
+      setCancelled(false);
+      toast.error(error instanceof Error ? error.message : "Could not cancel this consultation.");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["slots"] });
+      toast.success("Consultation cancelled.");
+    },
+    onSettled: () => {},
+  });
+  const pending = cancelMutation.isPending;
+
+  function cancel() {
+    if (pending) return;
+    if (!window.confirm("Cancel this consultation? The slot will be released.")) return;
+    cancelMutation.mutate();
   }
 
   return (
@@ -107,9 +130,13 @@ const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; view
             : "Online · your meeting link"}
       </p>
       <div className="flex flex-wrap gap-2 text-sm">
-        <Link href={`/bookings/${item.id}`} className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-2">
+        <button
+          type="button"
+          onClick={() => navigate(`/bookings/${item.id}`)}
+          className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-2 transition-colors"
+        >
           Open · notes
-        </Link>
+        </button>
         {canCancel && (
           <button
             onClick={cancel}

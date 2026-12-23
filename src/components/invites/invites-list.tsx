@@ -1,27 +1,19 @@
 "use client";
 
-import { memo, useTransition } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { memo } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuLoaderCircle as Loader2 } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
-import { ROLE_LABEL, type Role } from "@/lib/types";
+import { ROLE_LABEL } from "@/lib/types";
 import { LocalTime } from "@/components/ui/local-time";
 import { useNow } from "@/lib/hooks/use-now";
+import { queryKeys } from "@/lib/query/keys";
+import type { InviteRow } from "@/lib/query/workspace";
 
-export type InviteRow = {
-  id: string;
-  targetRole: Role;
-  targetSubRole: "leader" | "member" | null;
-  maxUses: number;
-  useCount: number;
-  expiresAt: string;
-  revokedAt: string | null;
-  createdAt: string;
-  groupName: string;
-};
+export type { InviteRow };
 
-export function InvitesList({ invites }: { invites: InviteRow[] }) {
+export function InvitesList({ invites, profileId }: { invites: InviteRow[]; profileId: string }) {
   if (invites.length === 0) {
     return (
       <div className="grid place-items-center gap-2 rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted">
@@ -33,16 +25,15 @@ export function InvitesList({ invites }: { invites: InviteRow[] }) {
   return (
     <ul className="grid gap-3">
       {invites.map((i) => (
-        <InviteCard key={i.id} invite={i} />
+        <InviteCard key={i.id} invite={i} profileId={profileId} />
       ))}
     </ul>
   );
 }
 
-const InviteCard = memo(function InviteCard({ invite: i }: { invite: InviteRow }) {
+const InviteCard = memo(function InviteCard({ invite: i, profileId }: { invite: InviteRow; profileId: string }) {
   const qc = useQueryClient();
-  const [pending, startTransition] = useTransition();
-
+  const key = queryKeys.invites(profileId);
   const now = useNow();
   const expired = now > 0 && new Date(i.expiresAt).getTime() <= now;
   const exhausted = i.useCount >= i.maxUses;
@@ -55,21 +46,41 @@ const InviteCard = memo(function InviteCard({ invite: i }: { invite: InviteRow }
         : "Student member"
       : ROLE_LABEL[i.targetRole];
 
-  function revoke() {
-    if (!window.confirm("Revoke this link? Anyone with it will no longer be able to join.")) return;
-    startTransition(async () => {
+  const revokeMutation = useMutation({
+    mutationFn: async () => {
+      const revokedAt = new Date().toISOString();
       const { data, error } = await createClient()
         .from("invite_links")
-        .update({ revoked_at: new Date().toISOString() })
+        .update({ revoked_at: revokedAt })
         .eq("id", i.id)
-        .select("id");
-      if (error || !data?.length) {
-        toast.error(error?.message ? `Could not revoke: ${error.message}` : "Could not revoke this link.");
-        return;
-      }
+        .select("id, revoked_at");
+      if (error || !data?.length) throw new Error(error?.message ?? "Could not revoke this link.");
+      return data[0].revoked_at ?? revokedAt;
+    },
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<InviteRow[]>(key);
+      qc.setQueryData<InviteRow[]>(key, (old = []) =>
+        old.map((x) => (x.id === i.id ? { ...x, revokedAt: new Date().toISOString() } : x)),
+      );
+      return { previous };
+    },
+    onError: (error, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      toast.error(error instanceof Error ? error.message : "Could not revoke this link.");
+    },
+    onSuccess: (revokedAt) => {
+      qc.setQueryData<InviteRow[]>(key, (old = []) => old.map((x) => (x.id === i.id ? { ...x, revokedAt } : x)));
       toast.success("Invite revoked.");
-      qc.invalidateQueries({ queryKey: ["invites"] });
-    });
+    },
+    onSettled: () => {},
+  });
+  const pending = revokeMutation.isPending;
+
+  function revoke() {
+    if (pending) return;
+    if (!window.confirm("Revoke this link? Anyone with it will no longer be able to join.")) return;
+    revokeMutation.mutate();
   }
 
   return (

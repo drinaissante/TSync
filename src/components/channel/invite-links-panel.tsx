@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuCheck as Check, LuCopy as Copy, LuLoaderCircle as Loader2 } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
+import { queryKeys } from "@/lib/query/keys";
+import type { InviteRow } from "@/lib/query/workspace";
 
 type TargetOption = { value: string; label: string; role: "adviser" | "co_adviser" | "consultant" | "advisee"; subRole?: "leader" | "member" };
 
@@ -37,6 +40,7 @@ export function InviteLinksPanel({
   userId: string;
   leaderOnly?: boolean;
 }) {
+  const qc = useQueryClient();
   const targets = leaderOnly ? LEADER_TARGETS : ALL_TARGETS;
   const [target, setTarget] = useState(targets[0].value);
   const [maxUses, setMaxUses] = useState(5);
@@ -52,16 +56,40 @@ export function InviteLinksPanel({
     try {
       const supabase = createClient();
       const token = randomToken();
-      const { error } = await supabase.from("invite_links").insert({
-        token_hash: await sha256Hex(token),
-        group_id: groupId,
-        target_role: option.role,
-        target_sub_role: option.subRole ?? null,
-        created_by: userId,
-        max_uses: limit,
-        expires_at: new Date(Date.now() + EXPIRY_MS).toISOString(),
-      });
-      if (error) throw error;
+      const { data: inserted, error } = await supabase
+        .from("invite_links")
+        .insert({
+          token_hash: await sha256Hex(token),
+          group_id: groupId,
+          target_role: option.role,
+          target_sub_role: option.subRole ?? null,
+          created_by: userId,
+          max_uses: limit,
+          expires_at: new Date(Date.now() + EXPIRY_MS).toISOString(),
+        })
+        .select("id, target_role, target_sub_role, max_uses, use_count, expires_at, revoked_at, created_at, groups(name)")
+        .single();
+      if (error || !inserted) throw new Error(error?.message ?? "Could not create the link.");
+      // Patch the invite links cache if that view is already loaded for this user.
+      const key = queryKeys.invites(userId);
+      qc.setQueryData<InviteRow[]>(key, (old) =>
+        old
+          ? [
+              {
+                id: inserted.id,
+                targetRole: inserted.target_role as InviteRow["targetRole"],
+                targetSubRole: inserted.target_sub_role as InviteRow["targetSubRole"],
+                maxUses: inserted.max_uses,
+                useCount: inserted.use_count,
+                expiresAt: inserted.expires_at,
+                revokedAt: inserted.revoked_at,
+                createdAt: inserted.created_at,
+                groupName: (inserted.groups as unknown as { name: string } | null)?.name ?? "Group",
+              },
+              ...old,
+            ]
+          : old,
+      );
 
       setLink(`${window.location.origin}/invite/${token}`);
       setCopied(false);

@@ -4,7 +4,9 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { validatePaperLink } from "@/lib/validation/paper";
 
-export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
+export type ActionResult =
+  | { ok: true; message?: string; version?: { id: string; versionNo: number; createdAt: string } }
+  | { ok: false; error: string };
 
 const uuid = z.string().uuid();
 
@@ -51,17 +53,26 @@ export async function addPaperVersionAction(input: {
     .limit(1)
     .maybeSingle();
 
-  const { error } = await supabase.from("paper_versions").insert({
-    paper_id: paper.id,
-    version_no: (latest?.version_no ?? 0) + 1,
-    storage_path: storagePath,
-    external_url: externalUrl,
-    notes,
-    uploaded_by: user.user.id,
-  });
-  if (error) return { ok: false, error: "You do not have permission to publish a version for this paper." };
+  const nextNo = (latest?.version_no ?? 0) + 1;
+  const { data: inserted, error } = await supabase
+    .from("paper_versions")
+    .insert({
+      paper_id: paper.id,
+      version_no: nextNo,
+      storage_path: storagePath,
+      external_url: externalUrl,
+      notes,
+      uploaded_by: user.user.id,
+    })
+    .select("id, version_no, created_at")
+    .single();
+  if (error || !inserted) return { ok: false, error: "You do not have permission to publish a version for this paper." };
 
-  return { ok: true, message: `Version ${(latest?.version_no ?? 0) + 1} published.` };
+  return {
+    ok: true,
+    message: `Version ${nextNo} published.`,
+    version: { id: inserted.id, versionNo: inserted.version_no, createdAt: inserted.created_at },
+  };
 }
 
 /** Posts a channel message. RLS checks channel membership. */

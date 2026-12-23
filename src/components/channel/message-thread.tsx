@@ -1,11 +1,11 @@
 "use client";
 
-import { memo, useCallback, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { memo, useCallback, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuLoaderCircle as Loader2, LuSend as Send } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
-import { postMessageAction } from "@/app/(app)/groups/[id]/actions";
+import { queryKeys } from "@/lib/query/keys";
 import { LocalTime } from "@/components/ui/local-time";
 
 const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
@@ -16,41 +16,26 @@ export type ChannelMessage = {
   createdAt: string;
   authorId: string;
   authorName: string;
+  pending?: boolean;
 };
 
-type Props = { groupId: string; viewerId: string; initialMessages: ChannelMessage[] };
+type Props = {
+  groupId: string;
+  viewerId: string;
+  viewerName: string;
+  messages: ChannelMessage[];
+  isPending?: boolean;
+};
 
-const messagesKey = (groupId: string) => ["messages", groupId] as const;
+function mergeMessage(list: ChannelMessage[], message: ChannelMessage) {
+  const idx = list.findIndex((m) => m.id === message.id);
+  const next = idx === -1 ? [...list, message] : list.map((m) => (m.id === message.id ? message : m));
+  return next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
 
-export const MessageThread = memo(function MessageThread({ groupId, viewerId, initialMessages }: Props) {
-  const { data: messages = [], isPending } = useQuery({
-    queryKey: messagesKey(groupId),
-    initialData: initialMessages,
-    // Cached per tab. Refreshes only when the user sends a message or reloads the page.
-    staleTime: 3 * 60 * 1000,
-    queryFn: async (): Promise<ChannelMessage[]> => {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("messages")
-        .select("id, body, created_at, author_id, profiles(full_name)")
-        .eq("group_id", groupId)
-        .order("created_at", { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      return (data ?? [])
-        .map((m: { id: string; body: string; created_at: string; author_id: string; profiles: unknown }) => ({
-          id: m.id,
-          body: m.body,
-          createdAt: m.created_at,
-          authorId: m.author_id,
-          authorName: (m.profiles as unknown as { full_name: string } | null)?.full_name ?? "Member",
-        }))
-        .reverse();
-    },
-  });
-
+export const MessageThread = memo(function MessageThread({ groupId, viewerId, viewerName, messages, isPending }: Props) {
   return (
-    <section aria-label="Channel conversation" className="flex min-h-96 flex-col rounded-xl border border-border bg-surface">
+    <section aria-label="Channel conversation" className="flex min-h-[24rem] flex-col rounded-xl border border-border bg-surface">
       <header className="border-b border-border px-4 py-3 text-sm font-medium">Conversation</header>
       <div className="flex-1 space-y-3 overflow-y-auto p-4 max-h-[60vh]">
         {isPending && <div className="skeleton h-12 w-2/3" />}
@@ -63,7 +48,7 @@ export const MessageThread = memo(function MessageThread({ groupId, viewerId, in
           <MessageBubble key={m.id} message={m} mine={m.authorId === viewerId} />
         ))}
       </div>
-      <Composer groupId={groupId} />
+      <Composer groupId={groupId} viewerId={viewerId} viewerName={viewerName} />
     </section>
   );
 });
@@ -74,29 +59,79 @@ const MessageBubble = memo(function MessageBubble({ message, mine }: { message: 
       <p className="text-[11px] text-muted">
         {mine ? "You" : message.authorName} · <LocalTime value={message.createdAt} options={STAMP} />
       </p>
-      <p className={`max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3 py-2 text-sm ${mine ? "bg-accent text-accent-fg" : "bg-surface-2"}`}>
+      <p
+        className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${
+          mine ? "bg-accent text-accent-fg" : "bg-surface-2"
+        } ${message.pending ? "opacity-60" : ""}`}
+      >
         {message.body}
       </p>
     </article>
   );
 });
 
-/** Leaf component: keystrokes stay here and never re-render the thread. */
-const Composer = memo(function Composer({ groupId }: { groupId: string }) {
+/** Leaf composer: keystrokes stay here, mutations patch the messages cache optimistically. */
+const Composer = memo(function Composer({ groupId, viewerId, viewerName }: { groupId: string; viewerId: string; viewerName: string }) {
   const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
   const qc = useQueryClient();
+  const inputRef = useRef(text);
+  inputRef.current = text;
 
-  const send = useCallback(async () => {
+  const mutation = useMutation({
+    mutationFn: async ({ body }: { body: string; tempId: string }) => {
+      const { data, error } = await createClient()
+        .from("messages")
+        .insert({ group_id: groupId, author_id: viewerId, body })
+        .select("id, body, created_at, author_id")
+        .single();
+      if (error) throw error;
+      return data as { id: string; body: string; created_at: string; author_id: string };
+    },
+    onMutate: async ({ body, tempId }) => {
+      const key = queryKeys.messages(groupId);
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<ChannelMessage[]>(key);
+      const optimistic: ChannelMessage = {
+        id: tempId,
+        body,
+        createdAt: new Date().toISOString(),
+        authorId: viewerId,
+        authorName: viewerName,
+        pending: true,
+      };
+      qc.setQueryData<ChannelMessage[]>(key, (old = []) => mergeMessage(old, optimistic));
+      setText("");
+      return { previous, key, tempId };
+    },
+    onError: (error, _vars, ctx) => {
+      if (ctx?.previous) qc.setQueryData(ctx.key, ctx.previous);
+      setText(inputRef.current || _vars.body);
+      toast.error(error instanceof Error ? error.message : "Message could not be sent.");
+    },
+    onSuccess: (row, { tempId }) => {
+      const key = queryKeys.messages(groupId);
+      const confirmed: ChannelMessage = {
+        id: row.id,
+        body: row.body,
+        createdAt: row.created_at,
+        authorId: row.author_id,
+        authorName: viewerName,
+      };
+      qc.setQueryData<ChannelMessage[]>(key, (old = []) => {
+        const withoutTemp = old.filter((m) => m.id !== tempId);
+        return mergeMessage(withoutTemp, confirmed);
+      });
+    },
+    onSettled: () => {
+      // Cache is already patched from the server row; realtime keeps it in sync for other clients.
+    },
+  });
+
+  const send = useCallback(() => {
     const body = text.trim();
-    if (!body || sending) return;
-    setSending(true);
-    const res = await postMessageAction(groupId, body);
-    setSending(false);
-    if (!res.ok) return toast.error(res.error);
-    setText("");
-    qc.invalidateQueries({ queryKey: messagesKey(groupId) });
-  }, [groupId, qc, sending, text]);
+    if (!body || mutation.isPending) return;
+    mutation.mutate({ body, tempId: `temp-${crypto.randomUUID()}` });
+  }, [mutation, text]);
 
   return (
     <form
@@ -124,11 +159,11 @@ const Composer = memo(function Composer({ groupId }: { groupId: string }) {
       />
       <button
         type="submit"
-        disabled={sending || !text.trim()}
+        disabled={mutation.isPending || !text.trim()}
         aria-label="Send message"
         className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg disabled:opacity-50"
       >
-        {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+        {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
       </button>
     </form>
   );

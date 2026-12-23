@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuLoaderCircle as Loader2, LuPlus as Plus, LuTrash2 as Trash2, LuVideo as Video, LuMapPin as MapPin } from "react-icons/lu";
 import { createClient } from "@/lib/supabase/client";
@@ -9,6 +9,9 @@ import { cancelConsultationAction } from "@/app/(app)/bookings/actions";
 import { TimetableScanner } from "@/components/schedule/timetable-scanner";
 import { LocalTime } from "@/components/ui/local-time";
 import { TIMEZONES } from "@/lib/booking/timezones";
+import { queryKeys } from "@/lib/query/keys";
+import type { ScheduleBundle } from "@/lib/query/workspace";
+import type { ConsultationItem } from "@/lib/booking/types";
 
 const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", dateStyle: "medium", timeStyle: "short" };
 
@@ -33,47 +36,6 @@ export type HostedBooking = {
   requesterName: string;
 };
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-export function ScheduleEditor({
-  userId,
-  initialTimezone,
-  initialTimezoneAuto,
-  initialBuffer,
-  availability,
-  hosted,
-}: {
-  userId: string;
-  initialTimezone: string;
-  initialTimezoneAuto: boolean;
-  initialBuffer: number;
-  availability: AvailabilityRow[];
-  hosted: HostedBooking[];
-}) {
-  return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-      <div className="grid min-w-0 gap-6">
-        <SettingsCard
-          userId={userId}
-          initialTimezone={initialTimezone}
-          initialTimezoneAuto={initialTimezoneAuto}
-          initialBuffer={initialBuffer}
-        />
-        <TimetableScanner userId={userId} />
-        <AvailabilityCard userId={userId} rows={availability} />
-      </div>
-      <aside className="min-w-0">
-        <h2 className="mb-3 text-sm font-medium">Upcoming bookings with you</h2>
-        <HostedList items={hosted} />
-      </aside>
-    </div>
-  );
-}
-
-const cardCls = "grid gap-4 rounded-xl border border-border bg-surface p-4 sm:p-5";
-const inputCls = "h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
-
-/** Browser zone if it is in the static list; never called during render. */
 function browserTimeZone(): string | null {
   try {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -83,30 +45,83 @@ function browserTimeZone(): string | null {
   }
 }
 
+export function ScheduleEditor({ userId, schedule }: { userId: string; schedule: ScheduleBundle }) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid min-w-0 gap-6">
+        <SettingsCard
+          userId={userId}
+          timezone={schedule.timezone}
+          timezoneAuto={schedule.timezoneAuto}
+          bufferMin={schedule.bufferMin}
+        />
+        <TimetableScanner userId={userId} />
+        <AvailabilityCard userId={userId} rows={schedule.availability} />
+      </div>
+      <aside className="min-w-0">
+        <h2 className="mb-3 text-sm font-medium">Upcoming bookings with you</h2>
+        <HostedList userId={userId} items={schedule.hosted} />
+      </aside>
+    </div>
+  );
+}
+
+const cardCls = "grid gap-4 rounded-xl border border-border bg-surface p-4 sm:p-5";
+const inputCls = "h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
+
 const SettingsCard = memo(function SettingsCard({
   userId,
-  initialTimezone,
-  initialTimezoneAuto,
-  initialBuffer,
+  timezone,
+  timezoneAuto,
+  bufferMin,
 }: {
   userId: string;
-  initialTimezone: string;
-  initialTimezoneAuto: boolean;
-  initialBuffer: number;
+  timezone: string;
+  timezoneAuto: boolean;
+  bufferMin: number;
 }) {
-  const [tz, setTz] = useState(initialTimezone);
-  const [auto, setAuto] = useState(initialTimezoneAuto);
-  const [buffer, setBuffer] = useState(initialBuffer);
-  const [saving, startTransition] = useTransition();
+  const qc = useQueryClient();
+  const key = queryKeys.schedule(userId);
+  const [tz, setTz] = useState(timezone);
+  const [auto, setAuto] = useState(timezoneAuto);
+  const [buffer, setBuffer] = useState(bufferMin);
   const detected = useRef(false);
-  // Static list from the repo: Intl.supportedValuesOf differs between Node and browsers and breaks hydration.
   const zones = useMemo(
-    () => (TIMEZONES.includes(initialTimezone) ? TIMEZONES : [initialTimezone, ...TIMEZONES]),
-    [initialTimezone],
+    () => (TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES]),
+    [timezone],
   );
 
+  const patchSchedule = (patch: Partial<ScheduleBundle>) =>
+    qc.setQueryData<ScheduleBundle>(key, (prev) => (prev ? { ...prev, ...patch } : prev));
+
+  const saveMutation = useMutation({
+    mutationFn: async (next: { timezone: string; timezoneAuto: boolean; bufferMin: number }) => {
+      const { error } = await createClient()
+        .from("profiles")
+        .update({
+          timezone: next.timezone,
+          timezone_auto: next.timezoneAuto,
+          booking_buffer_min: Math.min(60, Math.max(0, Math.round(next.bufferMin))),
+        })
+        .eq("id", userId);
+      if (error) throw error;
+      return next;
+    },
+    onMutate: async (next) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<ScheduleBundle>(key);
+      patchSchedule({ timezone: next.timezone, timezoneAuto: next.timezoneAuto, bufferMin: next.bufferMin });
+      return { previous };
+    },
+    onError: (error, _next, ctx) => {
+      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      toast.error("Could not save settings.");
+    },
+    onSuccess: () => toast.success("Booking settings saved."),
+    onSettled: () => {},
+  });
+
   // Auto mode: adopt the browser's time zone once after mount and save it silently.
-  // Detection stays out of render so server and client HTML match.
   useEffect(() => {
     if (detected.current) return;
     detected.current = true;
@@ -115,6 +130,7 @@ const SettingsCard = memo(function SettingsCard({
     if (!zone || zone === tz) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setTz(zone);
+    patchSchedule({ timezone: zone, timezoneAuto: true });
     void createClient()
       .from("profiles")
       .update({ timezone: zone, timezone_auto: true })
@@ -123,21 +139,11 @@ const SettingsCard = memo(function SettingsCard({
         if (error) toast.error("Could not save your detected timezone. Pick it manually and save.");
         else toast.success(`Timezone set to ${zone} from your browser.`);
       });
-  }, [auto, tz, userId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function save() {
-    startTransition(async () => {
-      const { error } = await createClient()
-        .from("profiles")
-        .update({
-          timezone: tz,
-          timezone_auto: auto,
-          booking_buffer_min: Math.min(60, Math.max(0, Math.round(buffer))),
-        })
-        .eq("id", userId);
-      if (error) toast.error("Could not save settings.");
-      else toast.success("Booking settings saved.");
-    });
+    saveMutation.mutate({ timezone: tz, timezoneAuto: auto, bufferMin: buffer });
   }
 
   function useBrowserZone() {
@@ -148,15 +154,10 @@ const SettingsCard = memo(function SettingsCard({
     }
     setTz(zone);
     setAuto(true);
-    startTransition(async () => {
-      const { error } = await createClient()
-        .from("profiles")
-        .update({ timezone: zone, timezone_auto: true })
-        .eq("id", userId);
-      if (error) toast.error("Could not save the detected timezone.");
-      else toast.success(`Timezone set to ${zone} from your browser.`);
-    });
+    saveMutation.mutate({ timezone: zone, timezoneAuto: true, bufferMin: buffer });
   }
+
+  const saving = saveMutation.isPending;
 
   return (
     <section className={cardCls}>
@@ -180,7 +181,7 @@ const SettingsCard = memo(function SettingsCard({
             )}
           </div>
         </div>
-        <label className="grid gap-1.5 content-start text-sm">
+        <label className="grid content-start gap-1.5 text-sm">
           <span className="font-medium">Buffer between bookings (minutes)</span>
           <input
             type="number"
@@ -202,7 +203,8 @@ const SettingsCard = memo(function SettingsCard({
 });
 
 const AvailabilityCard = memo(function AvailabilityCard({ userId, rows }: { userId: string; rows: AvailabilityRow[] }) {
-  const router = useRouter();
+  const qc = useQueryClient();
+  const key = queryKeys.schedule(userId);
   const [kind, setKind] = useState<"available" | "busy">("available");
   const [day, setDay] = useState(1);
   const [start, setStart] = useState("09:00");
@@ -216,36 +218,71 @@ const AvailabilityCard = memo(function AvailabilityCard({ userId, rows }: { user
     return [...map.entries()].sort((a, b) => a[0] - b[0]);
   }, [rows]);
 
+  const sortRows = (list: AvailabilityRow[]) =>
+    list.slice().sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime));
+
   function add() {
     if (end <= start) return toast.error("End time must be after start time.");
+    const tempId = `temp-${crypto.randomUUID()}`;
+    const optimistic: AvailabilityRow = {
+      id: tempId,
+      kind,
+      source: "manual",
+      dayOfWeek: day,
+      startTime: start,
+      endTime: end,
+      label: label.trim().slice(0, 120),
+    };
     startTransition(async () => {
-      const { error } = await createClient().from("availability_blocks").insert({
-        owner_id: userId,
-        kind,
-        source: "manual",
-        day_of_week: day,
-        start_time: start,
-        end_time: end,
-        label: label.trim().slice(0, 120),
-      });
-      if (error) {
+      const previous = qc.getQueryData<ScheduleBundle>(key);
+      qc.setQueryData<ScheduleBundle>(key, (prev) =>
+        prev ? { ...prev, availability: sortRows([...prev.availability, optimistic]) } : prev,
+      );
+      const { data, error } = await createClient()
+        .from("availability_blocks")
+        .insert({
+          owner_id: userId,
+          kind,
+          source: "manual",
+          day_of_week: day,
+          start_time: start,
+          end_time: end,
+          label: optimistic.label,
+        })
+        .select("id")
+        .single();
+      if (error || !data) {
+        if (previous) qc.setQueryData(key, previous);
         toast.error("That block could not be saved.");
         return;
       }
+      qc.setQueryData<ScheduleBundle>(key, (prev) =>
+        prev
+          ? {
+              ...prev,
+              availability: sortRows([
+                ...prev.availability.filter((r) => r.id !== tempId && r.id !== data.id),
+                { ...optimistic, id: data.id },
+              ]),
+            }
+          : prev,
+      );
       setLabel("");
       toast.success(kind === "available" ? "Availability added." : "Busy block added.");
-      router.refresh();
     });
   }
 
   function remove(id: string) {
+    const previous = qc.getQueryData<ScheduleBundle>(key);
+    qc.setQueryData<ScheduleBundle>(key, (prev) =>
+      prev ? { ...prev, availability: prev.availability.filter((r) => r.id !== id) } : prev,
+    );
     startTransition(async () => {
       const { error } = await createClient().from("availability_blocks").delete().eq("id", id);
       if (error) {
+        if (previous) qc.setQueryData(key, previous);
         toast.error("Could not remove that block.");
-        return;
       }
-      router.refresh();
     });
   }
 
@@ -271,7 +308,7 @@ const AvailabilityCard = memo(function AvailabilityCard({ userId, rows }: { user
         <label className="grid gap-1 text-xs text-muted">
           Day
           <select value={day} onChange={(e) => setDay(Number(e.target.value))} className={inputCls}>
-            {DAYS.map((d, i) => (
+            {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d, i) => (
               <option key={d} value={i}>{d}</option>
             ))}
           </select>
@@ -302,7 +339,7 @@ const AvailabilityCard = memo(function AvailabilityCard({ userId, rows }: { user
         <ul className="grid gap-4">
           {byDay.map(([d, list]) => (
             <li key={d} className="grid gap-2">
-              <p className="text-sm font-medium">{DAYS[d]}</p>
+              <p className="text-sm font-medium">{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d]}</p>
               {list.map((r) => (
                 <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
                   <div className="min-w-0">
@@ -327,23 +364,45 @@ const AvailabilityCard = memo(function AvailabilityCard({ userId, rows }: { user
   );
 });
 
-const HostedList = memo(function HostedList({ items }: { items: HostedBooking[] }) {
-  const router = useRouter();
-  const [pendingId, setPendingId] = useState<string | null>(null);
+const HostedList = memo(function HostedList({ userId, items }: { userId: string; items: HostedBooking[] }) {
+  const qc = useQueryClient();
+  const scheduleKey = queryKeys.schedule(userId);
+  const bookingsKey = queryKeys.bookings(userId);
+  const mutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await cancelConsultationAction(id);
+      if (!res.ok) throw new Error(res.error);
+      return res;
+    },
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: scheduleKey });
+      const previousSchedule = qc.getQueryData<ScheduleBundle>(scheduleKey);
+      const previousBookings = qc.getQueryData<ConsultationItem[]>(bookingsKey);
+      qc.setQueryData<ScheduleBundle>(scheduleKey, (prev) =>
+        prev ? { ...prev, hosted: prev.hosted.filter((h) => h.id !== id) } : prev,
+      );
+      qc.setQueryData<ConsultationItem[]>(bookingsKey, (prev) =>
+        prev?.map((c) => (c.id === id ? { ...c, status: "cancelled" } : c)),
+      );
+      return { previousSchedule, previousBookings };
+    },
+    onError: (error, _id, ctx) => {
+      if (ctx?.previousSchedule) qc.setQueryData(scheduleKey, ctx.previousSchedule);
+      if (ctx?.previousBookings) qc.setQueryData(bookingsKey, ctx.previousBookings);
+      toast.error(error instanceof Error ? error.message : "Could not cancel this booking.");
+    },
+    onSuccess: () => toast.success("Booking cancelled."),
+    onSettled: () => {},
+  });
+
+  function cancel(id: string) {
+    if (mutation.isPending) return;
+    if (!window.confirm("Cancel this booking? The slot will be released.")) return;
+    mutation.mutate(id);
+  }
 
   if (items.length === 0) {
     return <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted">No upcoming bookings.</p>;
-  }
-
-  async function cancel(id: string) {
-    if (!window.confirm("Cancel this booking? The slot will be released.")) return;
-    setPendingId(id);
-    const res = await cancelConsultationAction(id);
-    setPendingId(null);
-    if (res.ok) {
-      toast.success("Booking cancelled.");
-      router.refresh();
-    } else toast.error(res.error);
   }
 
   return (
@@ -360,7 +419,7 @@ const HostedList = memo(function HostedList({ items }: { items: HostedBooking[] 
           </p>
           <button
             onClick={() => cancel(b.id)}
-            disabled={pendingId === b.id}
+            disabled={mutation.isPending && mutation.variables === b.id}
             className="mt-1 w-fit rounded-lg border border-danger/40 px-3 py-1 text-xs font-medium text-danger disabled:opacity-60"
           >
             Cancel

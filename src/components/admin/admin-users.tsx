@@ -1,29 +1,18 @@
 "use client";
 
-import { memo, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { memo, useDeferredValue, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuLoaderCircle as Loader2, LuSearch as Search } from "react-icons/lu";
 import { setUserRoleAction } from "@/app/(app)/admin/actions";
 import { ROLE_LABEL, type Role } from "@/lib/types";
+import { queryKeys } from "@/lib/query/keys";
+import { useUsersQuery, type AdminUserRow } from "@/lib/query/workspace";
+import { ListPageSkeleton } from "@/components/ui/skeletons";
 
-export type Membership = {
-  group_id: string;
-  group_name: string;
-  relation: "adviser" | "co_adviser" | "consultant" | "leader" | "member";
-  status: "pending" | "accepted" | "rejected";
-};
+export type AdminUser = AdminUserRow;
 
-export type AdminUser = {
-  id: string;
-  name: string;
-  email: string;
-  role: Role;
-  createdAt: string;
-  memberships: Membership[];
-};
-
-const RELATION_LABEL: Record<Membership["relation"], string> = {
+const RELATION_LABEL: Record<string, string> = {
   adviser: "Adviser",
   co_adviser: "Co-adviser",
   consultant: "Consultant",
@@ -33,16 +22,21 @@ const RELATION_LABEL: Record<Membership["relation"], string> = {
 
 const ROLES: Role[] = ["adviser", "co_adviser", "consultant", "advisee"];
 
-export function AdminUsers({ users, currentUserId }: { users: AdminUser[]; currentUserId: string }) {
+export function AdminDirectory({ currentUserId, isSuperadmin }: { currentUserId: string; isSuperadmin: boolean }) {
   const [query, setQuery] = useState("");
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
-  }, [users, query]);
+  const deferred = useDeferredValue(query);
+  const { data, isPending, isError } = useUsersQuery(deferred);
+
+  if (!isSuperadmin) {
+    return (
+      <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+        This page is only available to superadmins.
+      </p>
+    );
+  }
 
   return (
-    <section className="grid gap-4">
+    <div className="grid gap-4">
       <label className="relative max-w-sm">
         <span className="sr-only">Search users</span>
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -54,37 +48,58 @@ export function AdminUsers({ users, currentUserId }: { users: AdminUser[]; curre
         />
       </label>
 
-      {filtered.length === 0 ? (
+      {isPending ? (
+        <ListPageSkeleton rows={4} />
+      ) : isError ? (
+        <p className="text-sm text-danger">Could not load users. Try again in a moment.</p>
+      ) : (data ?? []).length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">No users match this search.</p>
       ) : (
-        <ul className="grid gap-3">
-          {filtered.map((u) => (
-            <UserRow key={u.id} user={u} isSelf={u.id === currentUserId} />
-          ))}
-        </ul>
+        <>
+          <p className="text-xs tabular-nums text-muted">{(data ?? []).length} accounts</p>
+          <ul className="grid gap-3">
+            {(data ?? []).map((u) => (
+              <UserRow key={u.id} user={u} isSelf={u.id === currentUserId} search={deferred} />
+            ))}
+          </ul>
+        </>
       )}
-    </section>
+    </div>
   );
 }
 
-const UserRow = memo(function UserRow({ user, isSelf }: { user: AdminUser; isSelf: boolean }) {
-  const router = useRouter();
+const UserRow = memo(function UserRow({ user, isSelf, search }: { user: AdminUserRow; isSelf: boolean; search: string }) {
+  const qc = useQueryClient();
+  const key = queryKeys.users(search);
   const [role, setRole] = useState<Role>(user.role);
-  const [pending, startTransition] = useTransition();
-  const dirty = role !== user.role;
 
-  function save() {
-    startTransition(async () => {
-      const res = await setUserRoleAction(user.id, role);
-      if (res.ok) {
-        toast.success(`Updated ${user.name} to ${ROLE_LABEL[role]}.`);
-        router.refresh();
-      } else {
-        setRole(user.role);
-        toast.error(res.error);
-      }
-    });
-  }
+  const mutation = useMutation({
+    mutationFn: async (next: Role) => {
+      const res = await setUserRoleAction(user.id, next);
+      if (!res.ok) throw new Error(res.error);
+      return next;
+    },
+    onMutate: async (next) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<AdminUserRow[]>(key);
+      qc.setQueryData<AdminUserRow[]>(key, (old = []) => old.map((u) => (u.id === user.id ? { ...u, role: next } : u)));
+      setRole(next);
+      return { previous, previousRole: user.role };
+    },
+    onError: (error, _next, ctx) => {
+      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      if (ctx) setRole(ctx.previousRole);
+      toast.error(error instanceof Error ? error.message : "Could not change the role.");
+    },
+    onSuccess: (next) => {
+      qc.setQueryData<AdminUserRow[]>(key, (old = []) => old.map((u) => (u.id === user.id ? { ...u, role: next } : u)));
+      toast.success(`Updated ${user.name} to ${ROLE_LABEL[next]}.`);
+    },
+    onSettled: () => {},
+  });
+
+  const pending = mutation.isPending;
+  const dirty = role !== user.role;
 
   return (
     <li className="grid gap-3 rounded-xl border border-border bg-surface p-4 md:grid-cols-[1fr_auto] md:items-center">
@@ -103,7 +118,7 @@ const UserRow = memo(function UserRow({ user, isSelf }: { user: AdminUser; isSel
                 m.status === "pending" ? "border border-dashed border-border text-muted" : "bg-surface-2 text-muted"
               }`}
             >
-              {m.group_name} · {RELATION_LABEL[m.relation]}
+              {m.group_name} · {RELATION_LABEL[m.relation] ?? m.relation}
               {m.status === "pending" ? " (pending)" : ""}
             </span>
           ))}
@@ -126,7 +141,7 @@ const UserRow = memo(function UserRow({ user, isSelf }: { user: AdminUser; isSel
           ))}
         </select>
         <button
-          onClick={save}
+          onClick={() => mutation.mutate(role)}
           disabled={!dirty || pending || isSelf}
           className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-40"
         >
