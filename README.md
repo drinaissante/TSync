@@ -10,7 +10,7 @@ A thesis consultation and channel workspace for advisers, co-advisers, consultan
 
 Licensed under [PolyForm Noncommercial 1.0.0](LICENSE). Commercial use is not permitted.
 
-See [DESIGN.md](DESIGN.md) for architecture and roles, [AGENTS.md](AGENTS.md) for contributor conventions, and [CHANGELOG.md](CHANGELOG.md) for releases.
+See [DESIGN.md](DESIGN.md) for architecture and roles, [HANDOFF.md](HANDOFF.md) for the full product and engineering brief for contributors and AI agents, [AGENTS.md](AGENTS.md) for contributor conventions, and [CHANGELOG.md](CHANGELOG.md) for releases.
 
 ## Stack
 
