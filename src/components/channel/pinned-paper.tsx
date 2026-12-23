@@ -378,6 +378,7 @@ function VersionComposer({
       </div>
       {mode === "file" ? (
         <input
+          key="version-file"
           type="file"
           accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
@@ -385,6 +386,7 @@ function VersionComposer({
         />
       ) : (
         <input
+          key="version-link"
           type="url"
           value={link}
           onChange={(e) => setLink(e.target.value)}

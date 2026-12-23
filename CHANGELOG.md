@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.5.5]
+
+### Fixed
+- React hydration/runtime warning “A component is changing an uncontrolled input to be controlled” when switching the paper version composer between **Upload file** and **Paste link**. The two conditional inputs now have distinct keys so React mounts separate controlled/uncontrolled elements instead of reusing one DOM input.
+
 ## [0.5.4]
 
 ### Fixed

@@ -6,7 +6,7 @@ This document is written for an AI agent (or contributor) picking up TSync to un
 
 TSync is a thesis consultation and channel workspace for advisers, co-advisers, consultants, and students (advisees). Each thesis group gets a private channel with a pinned paper (version history + review receipts), messaging, invite links, weekly availability, AI timetable scanning, and consultation booking with notes. Advisers get a dashboard; superadmins manage roles.
 
-**Current state:** v0.5.4, feature-complete core plus faculty identity/capability approvals (binary Faculty/Student signup, faculty role requests, superadmin `/admin/requests`, per-group single-role enforcement), change summaries, unread states, reschedule + `.ics`, editable profile, command palette, printable defense summary. Deployed on Vercel with Supabase Free, Gemini free tier, and hCaptcha. Agents commit locally only; the owner pushes.
+**Current state:** v0.5.5, feature-complete core plus faculty identity/capability approvals (binary Faculty/Student signup, faculty role requests, superadmin `/admin/requests`, per-group single-role enforcement), change summaries, unread states, reschedule + `.ics`, editable profile, command palette, printable defense summary. Deployed on Vercel with Supabase Free, Gemini free tier, and hCaptcha. Agents commit locally only; the owner pushes.
 
 **License:** PolyForm Noncommercial 1.0.0 (no commercial use without permission).
 
@@ -321,7 +321,7 @@ Docs that must stay in sync: `DESIGN.md` (architecture/design decisions), `AGENT
 ## 10. Conventions for any AI agent working here
 
 - **Never push** unless the user explicitly asks to push in that same message. Commit locally only (no tags unless asked). Conventional Commits (`feat(scope):`, `fix(scope):`, `refactor:`, `docs:`, `style:`, `chore:`), one logical change per commit.
-- **Release versioning:** bump `version` in `package.json` and add the matching top `CHANGELOG.md` entry for every release (current `0.5.4`). Update `DESIGN.md` when architecture or design behavior changes.
+- **Release versioning:** bump `version` in `package.json` and add the matching top `CHANGELOG.md` entry for every release (current `0.5.5`). Update `DESIGN.md` when architecture or design behavior changes.
 - **Verification:** `npx tsc --noEmit`, `npx eslint src scripts`, and `npx next build` must all pass. For auth or database changes, also test with a real signed-in browser session; the type checker cannot see RLS or grant problems.
 - **Free-tier discipline:** fetch with TanStack Query and `staleTime`; select only needed columns; no polling (realtime through `useRealtimeSubscriptions` with filters, one channel per feature, unsubscribe on unmount); Gemini only from explicit user clicks with saved results, model list tried once each in order; no `useEffect` fetch loops.
 - Dynamic pages that read cookies call `await connection()` first.
@@ -378,4 +378,4 @@ General implementation steps:
 
 ---
 
-*Last updated for v0.5.4. Verify details against the source before relying on exact column names or limits — migrations are the source of truth.*
+*Last updated for v0.5.5. Verify details against the source before relying on exact column names or limits — migrations are the source of truth.*
