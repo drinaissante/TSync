@@ -18,9 +18,9 @@ const GROUP_NAME = "Demo Thesis Group";
 const THESIS_TITLE = "Adaptive Timetabling for Thesis Consultations";
 
 const people = {
-  adviser: { name: "Dr. Ana Santos", role: "adviser", email: `adviser@${DOMAIN}` },
-  coAdviser: { name: "Prof. Ben Cruz", role: "co_adviser", email: `co-adviser@${DOMAIN}` },
-  consultant: { name: "Engr. Carla Reyes", role: "consultant", email: `consultant@${DOMAIN}` },
+  adviser: { name: "Dr. Ana Santos", role: "faculty", capability: "adviser", email: `adviser@${DOMAIN}` },
+  coAdviser: { name: "Prof. Ben Cruz", role: "faculty", capability: "co_adviser", email: `co-adviser@${DOMAIN}` },
+  consultant: { name: "Engr. Carla Reyes", role: "faculty", capability: "consultant", email: `consultant@${DOMAIN}` },
   leader: { name: "Mia Tan", role: "advisee", email: `leader@${DOMAIN}` },
   member: { name: "Luis Park", role: "advisee", email: `member@${DOMAIN}` },
 };
@@ -39,15 +39,24 @@ function fail(step, error) {
 
 async function ensureUser(p) {
   const { data: existing } = await admin.from("profiles").select("id").eq("email", p.email).maybeSingle();
-  if (existing) return existing.id;
-  const { data, error } = await admin.auth.admin.createUser({
-    email: p.email,
-    password: PASSWORD,
-    email_confirm: true,
-    user_metadata: { full_name: p.name, role: p.role },
-  });
-  if (error) fail(`create ${p.email}`, error);
-  return data.user.id;
+  let id = existing?.id;
+  if (!id) {
+    const { data, error } = await admin.auth.admin.createUser({
+      email: p.email,
+      password: PASSWORD,
+      email_confirm: true,
+      user_metadata: { full_name: p.name, role: p.role },
+    });
+    if (error) fail(`create ${p.email}`, error);
+    id = data.user.id;
+  }
+  if (p.capability) {
+    const { error: capError } = await admin
+      .from("faculty_capabilities")
+      .upsert({ profile_id: id, capability: p.capability }, { onConflict: "profile_id,capability" });
+    if (capError) fail(`capability for ${p.email}`, capError);
+  }
+  return id;
 }
 
 async function ensureGroup(adviserId, coAdviserId) {
@@ -208,7 +217,7 @@ async function main() {
   await ensureConsultations(groupId, ids);
 
   console.log("\n✓ Demo data ready. Sign in with these accounts (confirmed, no email needed):\n");
-  for (const p of Object.values(people)) console.log(`  ${p.role.padEnd(10)} ${p.email}`);
+  for (const p of Object.values(people)) console.log(`  ${p.role.padEnd(8)} ${(p.capability ?? "-").padEnd(10)} ${p.email}`);
   console.log(`\n  Password for all: ${PASSWORD}`);
   console.log(`  Group: ${GROUP_NAME}\n`);
 }

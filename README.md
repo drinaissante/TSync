@@ -54,6 +54,8 @@ Run these files in the Supabase SQL Editor, **in this order**. Each file is safe
 8. `supabase/08_realtime.sql`: publishes tables for Supabase Realtime (channel, bookings, schedule, requests, invite links, dashboard)
 9. `supabase/09_timezone_auto.sql`: adds `profiles.timezone_auto` so the schedule page auto-detects and auto-saves the browser time zone
 10. `supabase/10_quick_wins.sql`: paper `change_summary`, `channel_read_states` + `mark_channel_read` (unread counts), self-excluding `reschedule_consultation`, dashboard queue `changeSummary`, `channel_unread_summary`, and realtime publication for read states
+11. `supabase/11_faculty_role_enum.sql`: adds the `faculty` base account identity to the `app_role` enum (its own migration because PostgreSQL cannot use a new enum value in the same transaction that adds it)
+12. `supabase/12_faculty_identity_and_approvals.sql`: `faculty_capabilities`, `faculty_role_requests` + approval RPCs, legacy staff migration/backfill, per-group single-role triggers, binary signup trigger, capability-gated policies/functions (requests, invites, booking, dashboard, admin), and realtime publication
 
 Then in **Authentication → Providers**, keep Email enabled with "Confirm email" on. Google is not used.
 
@@ -72,15 +74,15 @@ npm run build && npm start
 
 ### Demo accounts
 
-After `npm run seed`, sign in with these (password printed by the script, default `Demo-pass-2026`):
+After `npm run seed`, sign in with these (password printed by the script, default `Demo-pass-2026`). Faculty demo accounts are created as `faculty` with their matching approved capabilities:
 
-| Role | Email |
-| --- | --- |
-| Adviser | `adviser@demo.tsync.test` |
-| Co-adviser | `co-adviser@demo.tsync.test` |
-| Consultant | `consultant@demo.tsync.test` |
-| Leader (student) | `leader@demo.tsync.test` |
-| Member (student) | `member@demo.tsync.test` |
+| Account | Capability | Email |
+| --- | --- | --- |
+| Faculty | Adviser | `adviser@demo.tsync.test` |
+| Faculty | Co-adviser | `co-adviser@demo.tsync.test` |
+| Faculty | Consultant | `consultant@demo.tsync.test` |
+| Student (leader) | — | `leader@demo.tsync.test` |
+| Student (member) | — | `member@demo.tsync.test` |
 
 To make an account a superadmin, run in the SQL Editor:
 
