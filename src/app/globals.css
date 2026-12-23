@@ -167,15 +167,10 @@ button:not(:disabled):active {
   }
 }
 
-/* hCaptcha runs invisible; its host stays zero-size and unclipped so the challenge overlay can open. */
+/* Native hCaptcha checkbox: centered 303×78 host; no scaling or override so taps and challenge overlay behave normally. */
 .hcaptcha-host {
   position: relative;
-  z-index: 30;
-  overflow: visible;
-  pointer-events: none;
-}
-.hcaptcha-host iframe {
-  pointer-events: auto !important;
+  z-index: 10;
 }
 
 @keyframes view-enter {

@@ -3,6 +3,14 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.3.6]
+
+### Fixed
+- hCaptcha uses the real hCaptcha checkbox again (normal 303×78, no custom trigger/invisible/scaling). Auth and request cards reduce mobile padding (`px-1.5`, `p-4`) and the widget wrapper borrows card padding (`-mx-4 sm:mx-0`) so the native widget fits 320–390px phones, tablets and desktop.
+
+### Added
+- Landing page navbar shows the signed-in user's name as a link back to `/dashboard` (with a Dashboard cue from `sm` up); hero Open workspace CTA remains.
+
 ## [0.3.5]
 
 ### Fixed

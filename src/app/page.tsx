@@ -25,20 +25,27 @@ export default async function Home() {
   // Lightweight local JWT check: lets the landing page reflect an existing session without blocking or signing out.
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
-  const signedIn = !!claimsData?.claims.sub;
+  const claims = claimsData?.claims as
+    | { sub?: string; email?: string; user_metadata?: { full_name?: string } }
+    | undefined;
+  const signedIn = !!claims?.sub;
+  const displayName =
+    claims?.user_metadata?.full_name?.trim() || (claims?.email ? claims.email.split("@")[0] : "") || "Your workspace";
   return (
     <div className="min-h-dvh flex flex-col">
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4">
-        <Link href="/" prefetch={false} className="inline-flex h-11 items-center font-serif text-xl font-medium tracking-tight">
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4">
+        <Link href="/" prefetch={false} className="inline-flex h-11 shrink-0 items-center font-serif text-xl font-medium tracking-tight">
           TSync
         </Link>
         {signedIn ? (
           <Link
             href="/dashboard"
             prefetch={false}
-            className="inline-flex h-11 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg"
+            title="Open your dashboard"
+            className="inline-flex h-11 max-w-44 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2 transition-colors sm:max-w-56"
           >
-            Open workspace
+            <span className="truncate">{displayName}</span>
+            <span className="hidden shrink-0 text-xs font-normal text-muted sm:inline">Dashboard</span>
           </Link>
         ) : (
           <Link href="/login" className="inline-flex h-11 items-center px-2 text-sm font-medium text-accent hover:underline underline-offset-4">
