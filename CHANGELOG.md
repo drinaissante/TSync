@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.5.1]
+
+### Fixed
+- `npm run seed` failed with `permission denied for table faculty_capabilities` because `12` revoked public privileges without granting `service_role`. Added `supabase/13_faculty_service_role_grants.sql` granting `service_role` full table access on `faculty_capabilities` and `faculty_role_requests`, plus execute on the faculty helper/approval RPCs.
+
 ## [0.5.0]
 
 ### Added
