@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { LuEllipsisVertical as MoreVertical, LuLogOut as LogOut, LuX as X } from "react-icons/lu";
+import {
+  LuEllipsisVertical as MoreVertical,
+  LuLogOut as LogOut,
+  LuPanelLeftClose,
+  LuPanelLeftOpen,
+  LuX as X,
+} from "react-icons/lu";
 import { navForRole, type NavItem } from "@/lib/nav";
 import { ROLE_LABEL, APP_VERSION } from "@/lib/types";
 import { THEMES } from "@/lib/theme";
@@ -32,6 +38,7 @@ import { useRealtimeHandlers, type RealtimeHandler } from "@/lib/realtime/subscr
 import { createClient } from "@/lib/supabase/client";
 
 const PRIMARY_SLOTS = 3;
+const SIDEBAR_STORAGE_KEY = "tsync-sidebar-collapsed";
 
 type Parsed = { view: string; param?: string };
 
@@ -56,11 +63,34 @@ function parsePath(path: string): Parsed {
 export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
   const initial = usePathname();
   const [path, setPath] = useState(() => initial || "/dashboard");
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     const onPop = () => setPath(window.location.pathname + window.location.search);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    // Restore the sidebar rail preference after mount (keeps SSR markup identical).
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1") setCollapsed(true);
+    } catch {
+      // Storage unavailable; stay expanded.
+    }
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // Ignore persistence failures.
+      }
+      return next;
+    });
   }, []);
 
   const navigate = useCallback((next: string, opts?: { replace?: boolean }) => {
@@ -79,25 +109,47 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
     <WorkspaceContext.Provider value={nav}>
       <div className="min-h-dvh flex flex-col">
         <div className="flex flex-1">
-          <aside className="hidden md:flex w-60 shrink-0 flex-col gap-1 border-r border-border bg-surface px-4 py-5 sticky top-0 h-dvh">
-            <button type="button" onClick={() => navigate("/dashboard")} className="flex items-baseline gap-2 text-left">
-              <span className="font-serif text-xl font-medium tracking-tight">TSync</span>
-              <span className="text-[11px] text-muted">Thesis workspace</span>
-            </button>
+          <aside
+            aria-label="Sidebar"
+            className={`hidden md:flex shrink-0 flex-col gap-1 border-r border-border bg-surface py-5 sticky top-0 h-dvh ${
+              collapsed ? "w-14 px-1.5" : "w-60 px-4"
+            }`}
+          >
+            <div className={`flex items-center gap-2 ${collapsed ? "justify-center" : "justify-between"}`}>
+              {!collapsed && (
+                <button type="button" onClick={() => navigate("/dashboard")} className="flex items-baseline gap-2 text-left">
+                  <span className="font-serif text-xl font-medium tracking-tight">TSync</span>
+                  <span className="text-[11px] text-muted">Thesis workspace</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-expanded={!collapsed}
+                title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
+              >
+                {collapsed ? <LuPanelLeftOpen className="size-4" /> : <LuPanelLeftClose className="size-4" />}
+              </button>
+            </div>
 
             <nav aria-label="Primary" className="mt-7 flex flex-col gap-0.5">
               {navForRole(user.role, user.isSuperadmin).map((item) => (
-                <NavButton key={item.href} item={item} path={path} onNavigate={navigate} />
+                <NavButton key={item.href} item={item} path={path} onNavigate={navigate} collapsed={collapsed} />
               ))}
             </nav>
 
-            <div className="mt-6 min-h-0 flex-1 overflow-y-auto">
-              <SidebarChannels path={path} onNavigate={navigate} />
-            </div>
-
-            <div className="mt-3 shrink-0">
-              <ThemePicker />
-            </div>
+            {!collapsed && (
+              <>
+                <div className="mt-6 min-h-0 flex-1 overflow-y-auto">
+                  <SidebarChannels path={path} onNavigate={navigate} />
+                </div>
+                <div className="mt-3 shrink-0">
+                  <ThemePicker />
+                </div>
+              </>
+            )}
           </aside>
 
           <div className="flex-1 min-w-0 flex flex-col">
@@ -126,7 +178,9 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
             </header>
 
             <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-7 pb-28 md:pb-12">
-              <WorkspaceView parsed={parsed} user={user} />
+              <div key={`${parsed.view}:${parsed.param ?? ""}`} className="view-enter">
+                <WorkspaceView parsed={parsed} user={user} />
+              </div>
             </main>
 
             <footer className="border-t border-border bg-surface mt-auto">
@@ -186,10 +240,12 @@ function NavButton({
   item,
   path,
   onNavigate,
+  collapsed,
 }: {
   item: NavItem;
   path: string;
   onNavigate: (path: string) => void;
+  collapsed: boolean;
 }) {
   const active = path === item.href || path.startsWith(item.href + "/");
   const Icon = item.icon;
@@ -198,12 +254,14 @@ function NavButton({
       type="button"
       onClick={() => onNavigate(item.href)}
       aria-current={active ? "page" : undefined}
-      className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm transition-colors ${
-        active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"
-      }`}
+      aria-label={collapsed ? item.label : undefined}
+      title={collapsed ? item.label : undefined}
+      className={`flex h-9 items-center rounded-lg text-left text-sm ${
+        collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"
+      } ${active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"}`}
     >
       <Icon className={`size-4 shrink-0 ${active ? "text-accent" : ""}`} />
-      {item.label}
+      {collapsed ? <span className="sr-only">{item.label}</span> : item.label}
     </button>
   );
 }
@@ -354,7 +412,7 @@ function MobileDock({
           <button className="absolute inset-0 bg-black/40" aria-label="Close" onClick={() => setMoreOpen(false)} />
           <div
             ref={sheetRef}
-            className="absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-xl"
+            className="sheet-enter absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-xl"
           >
             <div className="flex items-center justify-between mb-2">
               <h2 className="font-serif text-lg">More</h2>

@@ -90,7 +90,7 @@ export function HcaptchaField({ resetSignal, onToken }: { resetSignal?: unknown;
   return (
     <>
       <Script src={`https://js.hcaptcha.com/1/api.js?render=explicit&onload=${CALLBACK}`} strategy="afterInteractive" />
-      <div ref={ref} />
+      <div ref={ref} className="hcaptcha-host w-full min-h-[78px]" />
     </>
   );
 }

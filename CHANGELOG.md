@@ -3,6 +3,16 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.3.2]
+
+### Added
+- Smooth view transitions between workspace tabs/channels (180ms opacity + 4px rise, reduced-motion fade only).
+- Collapsible desktop sidebar rail with persisted preference and accessible icon-only navigation labels.
+- Shared motion tokens and global button/link transition + press feedback; accent button hover; More sheet entrance animation; reduced-motion handling for view/sheet/skeleton/active scale.
+
+### Fixed
+- hCaptcha not receiving taps on mobile: widget host now establishes a stacking context with `touch-action: manipulation`; iframe pointer events are forced on and the hidden response textarea no longer intercepts taps. Removed a generic `transition` utility on request form option cards.
+
 ## [0.3.1]
 
 ### Changed

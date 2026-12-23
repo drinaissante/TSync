@@ -75,6 +75,14 @@ Storage buckets: `papers` (private, one folder per group) and `timetables` (priv
 - hCaptcha renders `size: "compact"` below 420px so auth and request cards fit 320–360px screens.
 - The mobile dock stays fixed at the bottom with safe-area padding; content reserves bottom space (`pb-28` main, footer `pb-24`) so nothing is hidden behind it.
 
+## Motion and sidebar
+
+- Motion tokens live in `globals.css`: `--ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1)`, `--ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1)`, `--dur-press: 140ms`, `--dur-view: 180ms`.
+- Every enabled `button`/`a[href]` shares one unlayered transition (color, background, border, box-shadow, opacity, transform) at 140ms `--ease-out-strong`, with a subtle `scale(0.98)` press and accent-button hover via `color-mix`. No `transition-all`, no `scale(0)`.
+- Switching workspace views animates `.view-enter` (opacity + 4px rise, 180ms); the mobile More sheet uses `.sheet-enter` (fade + 8px rise, 200ms). Both collapse to a 120ms fade under `prefers-reduced-motion`, which also disables press scale and skeleton shimmer.
+- The desktop sidebar collapses to a 56px icon rail via the panel toggle (persisted in `localStorage` as `tsync-sidebar-collapsed`); labels stay in `sr-only`, with `title`/`aria-label` tooltips. Width switches instantly (no layout-property animation).
+- hCaptcha hosts use `.hcaptcha-host` (relative, z-10, `touch-action: manipulation`); its iframe is forced above siblings with `pointer-events: auto` and the hidden response textarea has `pointer-events: none`, so taps reach the widget on phones.
+
 ## Mobile navigation
 
 - Below the `md` breakpoint, a fixed bottom dock shows up to three primary items plus a **More** (⋮) button.

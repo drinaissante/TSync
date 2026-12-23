@@ -70,7 +70,7 @@ export function RequestForm({ faculty }: { faculty: FacultyOption[] }) {
             return (
               <label
                 key={f.id}
-                className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition ${
+                className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
                   !f.accepting
                     ? "cursor-not-allowed border-border bg-surface opacity-50"
                     : checked

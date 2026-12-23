@@ -130,3 +130,110 @@
     font-size: 16px;
   }
 }
+
+/* ---------- motion tokens & interaction ---------- */
+:root {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-press: 140ms;
+  --dur-view: 180ms;
+}
+
+/* Unlayered on purpose: applies one responsive transition to every button/link over utilities. */
+button,
+a[href] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled),
+a[href] {
+  transition:
+    color var(--dur-press) var(--ease-out-strong),
+    background-color var(--dur-press) var(--ease-out-strong),
+    border-color var(--dur-press) var(--ease-out-strong),
+    box-shadow var(--dur-press) var(--ease-out-strong),
+    opacity var(--dur-press) var(--ease-out-strong),
+    transform var(--dur-press) var(--ease-out-strong);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.bg-accent:not(:disabled):hover,
+  a.bg-accent:hover {
+    background-color: color-mix(in oklab, var(--accent), var(--fg) 12%);
+  }
+}
+
+/* hCaptcha embeds: keep the iframe above siblings and receiving taps on touch devices. */
+.hcaptcha-host {
+  position: relative;
+  z-index: 10;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.hcaptcha-host iframe {
+  position: relative;
+  z-index: 10;
+  pointer-events: auto !important;
+}
+.hcaptcha-host textarea {
+  pointer-events: none;
+}
+
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes view-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sheet-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sheet-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.view-enter {
+  animation: view-enter var(--dur-view) var(--ease-out-strong) both;
+}
+.sheet-enter {
+  animation: sheet-enter 200ms var(--ease-out-strong) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-enter {
+    animation: view-fade 120ms ease both;
+  }
+  .sheet-enter {
+    animation: sheet-fade 120ms ease both;
+  }
+  button:not(:disabled):active {
+    transform: none;
+  }
+  button:not(:disabled),
+  a[href] {
+    transition-duration: 1ms;
+  }
+  .skeleton {
+    animation: none;
+  }
+}
