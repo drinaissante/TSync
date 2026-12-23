@@ -3,6 +3,12 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.5.2]
+
+### Fixed
+- `npm run seed` aborting with “A user with this email address has already been registered” after an interrupted run: the seed now checks profile lookup errors, falls back to searching existing auth users via `auth.admin.listUsers`, repairs/creates the missing profile, keeps demo roles/names deterministic, and upserts capabilities.
+- Added `supabase/14_service_role_grants.sql` to grant `service_role` explicit access to all public tables, sequences, functions and default privileges, preventing permission-denied failures in service-role tooling.
+
 ## [0.5.1]
 
 ### Fixed

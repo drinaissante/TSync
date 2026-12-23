@@ -37,19 +37,75 @@ function fail(step, error) {
   process.exit(1);
 }
 
-async function ensureUser(p) {
-  const { data: existing } = await admin.from("profiles").select("id").eq("email", p.email).maybeSingle();
-  let id = existing?.id;
-  if (!id) {
-    const { data, error } = await admin.auth.admin.createUser({
-      email: p.email,
-      password: PASSWORD,
-      email_confirm: true,
-      user_metadata: { full_name: p.name, role: p.role },
-    });
-    if (error) fail(`create ${p.email}`, error);
-    id = data.user.id;
+async function findAuthUserByEmail(email) {
+  const normalized = email.toLowerCase();
+  const perPage = 1000;
+  for (let page = 1; page <= 50; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+    if (error) fail(`list auth users for ${email}`, error);
+    const users = data?.users ?? [];
+    const found = users.find((u) => (u.email ?? "").toLowerCase() === normalized);
+    if (found) return found;
+    if (users.length < perPage) return null;
   }
+  return null;
+}
+
+async function ensureProfile(id, p) {
+  const { error } = await admin
+    .from("profiles")
+    .upsert({ id, role: p.role, full_name: p.name, email: p.email }, { onConflict: "id" });
+  if (error) fail(`profile for ${p.email}`, error);
+}
+
+async function ensureUser(p) {
+  const { data: existing, error: lookupError } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("email", p.email)
+    .maybeSingle();
+  if (lookupError) fail(`lookup profile ${p.email}`, lookupError);
+
+  let id = existing?.id ?? null;
+
+  if (!id) {
+    const authUser = await findAuthUserByEmail(p.email);
+    if (authUser) {
+      // Repair an orphaned auth user left by an earlier interrupted seed run.
+      id = authUser.id;
+      const { data: byId, error: idError } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("id", id)
+        .maybeSingle();
+      if (idError) fail(`lookup profile id for ${p.email}`, idError);
+      if (!byId) await ensureProfile(id, p);
+    } else {
+      const { data, error } = await admin.auth.admin.createUser({
+        email: p.email,
+        password: PASSWORD,
+        email_confirm: true,
+        user_metadata: { full_name: p.name, role: p.role },
+      });
+      if (error) fail(`create ${p.email}`, error);
+      id = data.user.id;
+      const { data: createdProfile, error: createdError } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("id", id)
+        .maybeSingle();
+      if (createdError) fail(`lookup created profile ${p.email}`, createdError);
+      if (!createdProfile) await ensureProfile(id, p);
+    }
+  }
+
+  // Keep demo account identity/name deterministic across re-runs.
+  const { error: updateError } = await admin
+    .from("profiles")
+    .update({ role: p.role, full_name: p.name, email: p.email })
+    .eq("id", id);
+  if (updateError) fail(`update profile ${p.email}`, updateError);
+
   if (p.capability) {
     const { error: capError } = await admin
       .from("faculty_capabilities")

@@ -57,6 +57,7 @@ Run these files in the Supabase SQL Editor, **in this order**. Each file is safe
 11. `supabase/11_faculty_role_enum.sql`: adds the `faculty` base account identity to the `app_role` enum (its own migration because PostgreSQL cannot use a new enum value in the same transaction that adds it)
 12. `supabase/12_faculty_identity_and_approvals.sql`: `faculty_capabilities`, `faculty_role_requests` + approval RPCs, legacy staff migration/backfill, per-group single-role triggers, binary signup trigger, capability-gated policies/functions (requests, invites, booking, dashboard, admin), and realtime publication
 13. `supabase/13_faculty_service_role_grants.sql`: grants `service_role` table access to the faculty approval tables and execute on the faculty RPCs (needed by `npm run seed` and server-side tooling)
+14. `supabase/14_service_role_grants.sql`: grants `service_role` explicit privileges on all public tables, sequences, and functions, plus default privileges for future objects
 
 Then in **Authentication → Providers**, keep Email enabled with "Confirm email" on. Google is not used.
 
