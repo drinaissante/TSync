@@ -3,6 +3,14 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.3.4]
+
+### Added
+- Animations preference beside Theme in the sidebar and mobile More sheet: System (follow OS), On (bypass Windows/OS reduced motion), Off (force reduced motion). Persisted in `localStorage`, applied before hydration via `theme-init.js`, and enforced with `data-motion` CSS selectors so On overrides OS reduced motion.
+
+### Changed
+- Clicking the TSync wordmark (desktop sidebar or mobile header) navigates to the public home page `/` without signing out; the session and cached workspace data remain for returning.
+
 ## [0.3.3]
 
 ### Fixed

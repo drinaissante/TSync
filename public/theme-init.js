@@ -7,4 +7,13 @@
     if (allowed.indexOf(t) < 0) t = "light";
     document.documentElement.setAttribute("data-theme", t);
   } catch (e) {}
+
+  try {
+    var m = localStorage.getItem("tsync-motion");
+    if (m === "full" || m === "reduced") {
+      document.documentElement.setAttribute("data-motion", m);
+    } else {
+      document.documentElement.removeAttribute("data-motion");
+    }
+  } catch (e) {}
 })();

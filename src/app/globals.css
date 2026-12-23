@@ -226,21 +226,40 @@ button:not(:disabled):active {
   animation: sheet-enter 200ms var(--ease-out-strong) both;
 }
 
+/* Reduced motion: OS setting applies unless the user chose Motion = On (data-motion="full").
+   Motion = Off (data-motion="reduced") forces these rules regardless of the OS setting. */
 @media (prefers-reduced-motion: reduce) {
-  .view-enter {
+  html:not([data-motion="full"]) .view-enter {
     animation: view-fade 120ms ease both;
   }
-  .sheet-enter {
+  html:not([data-motion="full"]) .sheet-enter {
     animation: sheet-fade 120ms ease both;
   }
-  button:not(:disabled):active {
+  html:not([data-motion="full"]) button:not(:disabled):active {
     transform: none;
   }
-  button:not(:disabled),
-  a[href] {
+  html:not([data-motion="full"]) button:not(:disabled),
+  html:not([data-motion="full"]) a[href] {
     transition-duration: 1ms;
   }
-  .skeleton {
+  html:not([data-motion="full"]) .skeleton {
     animation: none;
   }
+}
+
+html[data-motion="reduced"] .view-enter {
+  animation: view-fade 120ms ease both;
+}
+html[data-motion="reduced"] .sheet-enter {
+  animation: sheet-fade 120ms ease both;
+}
+html[data-motion="reduced"] button:not(:disabled):active {
+  transform: none;
+}
+html[data-motion="reduced"] button:not(:disabled),
+html[data-motion="reduced"] a[href] {
+  transition-duration: 1ms;
+}
+html[data-motion="reduced"] .skeleton {
+  animation: none;
 }

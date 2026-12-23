@@ -24,7 +24,9 @@ export default async function Home() {
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4">
-        <span className="font-serif text-xl font-medium tracking-tight">TSync</span>
+        <Link href="/" prefetch={false} className="font-serif text-xl font-medium tracking-tight">
+          TSync
+        </Link>
         <Link href="/login" className="inline-flex h-11 items-center px-2 text-sm font-medium text-accent hover:underline underline-offset-4">
           Sign in
         </Link>

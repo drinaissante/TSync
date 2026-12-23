@@ -74,7 +74,7 @@ export function AppShell({ role, isSuperadmin, displayName, children, signOutAct
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href="/dashboard" prefetch={false} className="flex items-baseline gap-2">
+    <Link href="/" prefetch={false} className="flex items-baseline gap-2">
       <span className="font-serif text-xl font-medium tracking-tight">TSync</span>
       {!compact && <span className="text-[11px] text-muted">Thesis workspace</span>}
     </Link>

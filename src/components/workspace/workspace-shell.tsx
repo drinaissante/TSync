@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -13,7 +14,8 @@ import {
 import { navForRole, type NavItem } from "@/lib/nav";
 import { ROLE_LABEL, APP_VERSION } from "@/lib/types";
 import { THEMES } from "@/lib/theme";
-import { useTheme } from "@/components/providers";
+import { MOTION_OPTIONS } from "@/lib/motion";
+import { useMotion, useTheme } from "@/components/providers";
 import { signOutAction } from "@/app/(auth)/actions";
 import { WorkspaceContext, type WorkspaceUser } from "@/components/workspace/workspace-context";
 import { ChannelView } from "@/components/workspace/channel-view";
@@ -117,10 +119,10 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
           >
             <div className={`flex items-center gap-2 ${collapsed ? "justify-center" : "justify-between"}`}>
               {!collapsed && (
-                <button type="button" onClick={() => navigate("/dashboard")} className="flex items-baseline gap-2 text-left">
+                <Link href="/" prefetch={false} className="flex items-baseline gap-2 text-left">
                   <span className="font-serif text-xl font-medium tracking-tight">TSync</span>
                   <span className="text-[11px] text-muted">Thesis workspace</span>
-                </button>
+                </Link>
               )}
               <button
                 type="button"
@@ -145,8 +147,9 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
                 <div className="mt-6 min-h-0 flex-1 overflow-y-auto">
                   <SidebarChannels path={path} onNavigate={navigate} />
                 </div>
-                <div className="mt-3 shrink-0">
+                <div className="mt-3 grid shrink-0 gap-3">
                   <ThemePicker />
+                  <MotionPicker />
                 </div>
               </>
             )}
@@ -155,9 +158,9 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
           <div className="flex-1 min-w-0 flex flex-col">
             <header className="sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-3 border-b border-border bg-surface/90 backdrop-blur px-4 h-14">
               <div className="md:hidden min-w-0">
-                <button type="button" onClick={() => navigate("/dashboard")} className="inline-flex h-11 items-center font-serif text-xl font-medium tracking-tight">
+                <Link href="/" prefetch={false} className="inline-flex h-11 items-center font-serif text-xl font-medium tracking-tight">
                   TSync
-                </button>
+                </Link>
               </div>
               <div className="hidden md:block text-xs text-muted">Signed in as</div>
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -455,8 +458,9 @@ function MobileDock({
                 </ul>
               </div>
             )}
-            <div className="mt-3 border-t border-border pt-3">
+            <div className="mt-3 grid gap-4 border-t border-border pt-3">
               <ThemePicker />
+              <MotionPicker />
             </div>
           </div>
         </div>
@@ -482,6 +486,36 @@ export function ThemePicker() {
             }`}
           >
             {t.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function MotionPicker() {
+  const { motion, setMotion } = useMotion();
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs font-medium text-muted">Animations</p>
+      <div
+        role="radiogroup"
+        aria-label="Animations"
+        className="grid grid-cols-3 gap-1 rounded-lg bg-surface-2 p-0.5 sm:gap-0.5"
+      >
+        {MOTION_OPTIONS.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={motion === o.id}
+            title={o.hint}
+            onClick={() => setMotion(o.id)}
+            className={`min-h-11 rounded-md px-1 text-xs transition-colors md:min-h-8 ${
+              motion === o.id ? "bg-surface font-medium text-fg" : "text-muted hover:text-fg"
+            }`}
+          >
+            {o.label}
           </button>
         ))}
       </div>
