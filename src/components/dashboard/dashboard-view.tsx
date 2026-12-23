@@ -8,6 +8,7 @@ import { LocalTime } from "@/components/ui/local-time";
 import { queryKeys } from "@/lib/query/keys";
 import { useRealtimeHandlers, type RealtimeHandler } from "@/lib/realtime/subscribe";
 import { AcceptingToggle } from "@/components/dashboard/accepting-toggle";
+import { RoleRequestsCard } from "@/components/dashboard/role-requests";
 import { useWorkspace } from "@/components/workspace/workspace-context";
 
 const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
@@ -61,11 +62,13 @@ export function DashboardView({ profileId }: { profileId: string }) {
     <div className="grid gap-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm text-muted">Adviser dashboard</p>
+          <p className="text-sm text-muted">Faculty dashboard</p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-medium">This week</h1>
         </div>
         <AcceptingToggle profileId={profileId} />
       </header>
+
+      <RoleRequestsCard profileId={profileId} />
 
       {isError && (
         <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger">

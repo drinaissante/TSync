@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { queryKeys } from "@/lib/query/keys";
 import type { ConsultationItem } from "@/lib/booking/types";
-import type { Role } from "@/lib/types";
+import type { AccountRole, FacultyCapability, Role } from "@/lib/types";
 
 export type AvailabilityRow = {
   id: string;
@@ -80,9 +80,146 @@ export async function fetchRequests(profileId: string, isFaculty: boolean): Prom
 
 export function useRequestsQuery(profileId: string, isFaculty: boolean) {
   return useQuery({
-    queryKey: queryKeys.requests(profileId),
+    queryKey: queryKeys.requests(profileId, isFaculty ? "inbox" : "sent"),
     staleTime: 60_000,
     queryFn: () => fetchRequests(profileId, isFaculty),
+  });
+}
+
+/* ---------- faculty capabilities, role requests & approvals ---------- */
+
+export type FacultyRequestRow = {
+  id: string;
+  profileId: string;
+  requestedRole: FacultyCapability;
+  status: "pending" | "approved" | "rejected";
+  note: string;
+  decisionNote: string;
+  decidedAt: string | null;
+  createdAt: string;
+};
+
+export type AdminFacultyRequestRow = FacultyRequestRow & {
+  requesterName: string;
+  requesterEmail: string;
+};
+
+type RawFacultyRequest = {
+  id: string;
+  profile_id: string;
+  requested_role: string;
+  status: string;
+  note: string | null;
+  decision_note: string | null;
+  decided_at: string | null;
+  created_at: string;
+};
+
+function toCapability(value: string): FacultyCapability {
+  return value === "co_adviser" ? "co_adviser" : value === "consultant" ? "consultant" : "adviser";
+}
+
+export function mapFacultyRequest(row: RawFacultyRequest): FacultyRequestRow {
+  return {
+    id: row.id,
+    profileId: row.profile_id,
+    requestedRole: toCapability(row.requested_role),
+    status: row.status === "approved" ? "approved" : row.status === "rejected" ? "rejected" : "pending",
+    note: row.note ?? "",
+    decisionNote: row.decision_note ?? "",
+    decidedAt: row.decided_at ?? null,
+    createdAt: row.created_at,
+  };
+}
+
+export async function fetchFacultyRequest(id: string): Promise<FacultyRequestRow | null> {
+  const { data, error } = await createClient()
+    .from("faculty_role_requests")
+    .select("id, profile_id, requested_role, status, note, decision_note, decided_at, created_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? mapFacultyRequest(data as RawFacultyRequest) : null;
+}
+
+export async function fetchFacultyRequests(profileId: string): Promise<FacultyRequestRow[]> {
+  const { data, error } = await createClient()
+    .from("faculty_role_requests")
+    .select("id, profile_id, requested_role, status, note, decision_note, decided_at, created_at")
+    .eq("profile_id", profileId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return ((data ?? []) as RawFacultyRequest[]).map(mapFacultyRequest);
+}
+
+export function useFacultyRequestsQuery(profileId: string) {
+  return useQuery({
+    queryKey: queryKeys.facultyRequests(profileId),
+    staleTime: 60_000,
+    queryFn: () => fetchFacultyRequests(profileId),
+  });
+}
+
+export async function fetchFacultyCapabilities(profileId: string): Promise<FacultyCapability[]> {
+  const { data, error } = await createClient()
+    .from("faculty_capabilities")
+    .select("capability")
+    .eq("profile_id", profileId);
+  if (error) throw error;
+  const list = ((data ?? []) as { capability: string }[])
+    .map((row) => row.capability)
+    .filter((value): value is FacultyCapability =>
+      value === "adviser" || value === "co_adviser" || value === "consultant",
+    );
+  return list.sort((a, b) => a.localeCompare(b));
+}
+
+export function useFacultyCapabilitiesQuery(profileId: string) {
+  return useQuery({
+    queryKey: queryKeys.facultyCapabilities(profileId),
+    staleTime: 60_000,
+    queryFn: () => fetchFacultyCapabilities(profileId),
+  });
+}
+
+export async function resolveRequester(profileId: string): Promise<{ name: string; email: string }> {
+  const { data } = await createClient()
+    .from("profiles")
+    .select("full_name, email")
+    .eq("id", profileId)
+    .maybeSingle();
+  return {
+    name: (data as { full_name: string } | null)?.full_name ?? "Faculty member",
+    email: (data as { email: string } | null)?.email ?? "",
+  };
+}
+
+export async function fetchAdminFacultyRequests(): Promise<AdminFacultyRequestRow[]> {
+  const { data, error } = await createClient()
+    .from("faculty_role_requests")
+    .select(
+      "id, profile_id, requested_role, status, note, decision_note, decided_at, created_at, profiles!faculty_role_requests_profile_id_fkey(full_name, email)",
+    )
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return ((data ?? []) as (RawFacultyRequest & { profiles: unknown })[]).map((row) => {
+    const base = mapFacultyRequest(row);
+    const profile = row.profiles as { full_name?: string; email?: string } | null;
+    return {
+      ...base,
+      requesterName: profile?.full_name ?? "Faculty member",
+      requesterEmail: profile?.email ?? "",
+    };
+  });
+}
+
+export function useAdminFacultyRequestsQuery() {
+  return useQuery({
+    queryKey: queryKeys.adminFacultyRequests,
+    staleTime: 30_000,
+    queryFn: fetchAdminFacultyRequests,
   });
 }
 
@@ -397,7 +534,7 @@ export type AdminUserRow = {
   id: string;
   name: string;
   email: string;
-  role: Role;
+  role: AccountRole;
   createdAt: string;
   memberships: { group_id: string; group_name: string; relation: string; status: string }[];
 };
@@ -406,13 +543,13 @@ export async function fetchUsers(search: string): Promise<AdminUserRow[]> {
   const { data, error } = await createClient().rpc("admin_list_users");
   if (error) throw error;
   const rows: AdminUserRow[] = (data ?? []).map((row: {
-    user_id: string; user_name: string; user_email: string; user_role: Role;
+    user_id: string; user_name: string; user_email: string; user_role: string;
     user_created_at: string; user_memberships: AdminUserRow["memberships"] | null;
   }) => ({
     id: row.user_id,
     name: row.user_name,
     email: row.user_email,
-    role: row.user_role,
+    role: row.user_role === "faculty" ? "faculty" : "advisee",
     createdAt: row.user_created_at,
     memberships: row.user_memberships ?? [],
   }));

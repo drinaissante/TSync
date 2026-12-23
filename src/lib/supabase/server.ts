@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import type { Role } from "@/lib/types";
+import type { AccountRole, FacultyCapability } from "@/lib/types";
 
 /** Fails a stalled Supabase request instead of letting a slow network hang for a long time. */
 async function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -43,7 +43,8 @@ export async function createClient() {
 export type CurrentUser = {
   id: string;
   email: string;
-  role: Role;
+  role: AccountRole;
+  capabilities: FacultyCapability[];
   fullName: string;
   confirmed: boolean;
   isSuperadmin: boolean;
@@ -65,10 +66,22 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     .eq("id", userId)
     .maybeSingle();
   if (!profile) return null;
+  const { data: capabilityRows } = await supabase
+    .from("faculty_capabilities")
+    .select("capability")
+    .eq("profile_id", userId);
+  const capabilities = profile.role === "faculty"
+    ? ((capabilityRows ?? []) as { capability: string }[])
+        .map((row) => row.capability)
+        .filter((value): value is FacultyCapability =>
+          value === "adviser" || value === "co_adviser" || value === "consultant",
+        )
+    : [];
   return {
     id: userId,
     email: profile.email,
-    role: profile.role as Role,
+    role: profile.role as AccountRole,
+    capabilities,
     fullName: profile.full_name,
     // A session is only issued after email confirmation, so a valid claim means a confirmed account.
     confirmed: true,

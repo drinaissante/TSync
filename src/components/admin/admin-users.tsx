@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuLoaderCircle as Loader2, LuSearch as Search } from "react-icons/lu";
 import { setUserRoleAction } from "@/app/(app)/admin/actions";
-import { ROLE_LABEL, type Role } from "@/lib/types";
+import { ROLE_LABEL, type AccountRole } from "@/lib/types";
 import { queryKeys } from "@/lib/query/keys";
 import { useUsersQuery, type AdminUserRow } from "@/lib/query/workspace";
 import { ListPageSkeleton } from "@/components/ui/skeletons";
@@ -20,7 +20,7 @@ const RELATION_LABEL: Record<string, string> = {
   member: "Member",
 };
 
-const ROLES: Role[] = ["adviser", "co_adviser", "consultant", "advisee"];
+const ROLES: AccountRole[] = ["faculty", "advisee"];
 
 export function AdminDirectory({ currentUserId, isSuperadmin }: { currentUserId: string; isSuperadmin: boolean }) {
   const [query, setQuery] = useState("");
@@ -71,10 +71,10 @@ export function AdminDirectory({ currentUserId, isSuperadmin }: { currentUserId:
 const UserRow = memo(function UserRow({ user, isSelf, search }: { user: AdminUserRow; isSelf: boolean; search: string }) {
   const qc = useQueryClient();
   const key = queryKeys.users(search);
-  const [role, setRole] = useState<Role>(user.role);
+  const [role, setRole] = useState<AccountRole>(user.role);
 
   const mutation = useMutation({
-    mutationFn: async (next: Role) => {
+    mutationFn: async (next: AccountRole) => {
       const res = await setUserRoleAction(user.id, next);
       if (!res.ok) throw new Error(res.error);
       return next;
@@ -126,12 +126,12 @@ const UserRow = memo(function UserRow({ user, isSelf, search }: { user: AdminUse
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <label className="sr-only" htmlFor={`role-${user.id}`}>Role for {user.name}</label>
+        <label className="sr-only" htmlFor={`role-${user.id}`}>Account type for {user.name}</label>
         <select
           id={`role-${user.id}`}
           value={role}
           disabled={isSelf || pending}
-          onChange={(e) => setRole(e.target.value as Role)}
+          onChange={(e) => setRole(e.target.value as AccountRole)}
           className="h-11 sm:h-10 w-full sm:w-auto rounded-lg border border-border bg-surface px-2 text-sm disabled:opacity-60"
         >
           {ROLES.map((r) => (

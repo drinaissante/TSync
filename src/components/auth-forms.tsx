@@ -8,11 +8,17 @@ import { HcaptchaField } from "@/components/captcha/hcaptcha-field";
 
 const INITIAL: AuthState = { status: "idle" };
 
-const ROLE_OPTIONS = [
-  { value: "adviser", label: "Adviser" },
-  { value: "co_adviser", label: "Co-Adviser" },
-  { value: "consultant", label: "Consultant" },
-  { value: "advisee", label: "Advisee (student)" },
+const ACCOUNT_ROLES = [
+  {
+    value: "faculty",
+    label: "Faculty",
+    help: "Request Adviser, Co-adviser, or Consultant roles from your dashboard after signing in.",
+  },
+  {
+    value: "advisee",
+    label: "Student",
+    help: "Join your thesis group with an invite link from your adviser.",
+  },
 ] as const;
 
 export function AuthForms({ mode, next, inviteRole }: { mode: "login" | "signup"; next: string; inviteRole?: string }) {
@@ -96,6 +102,9 @@ function ResendForm({ email }: { email: string }) {
 function SignupForm({ next, inviteRole }: { next: string; inviteRole?: string }) {
   const [state, action, pending] = useActionState(signUpAction, INITIAL);
   const [token, setToken] = useState("");
+  const locked = !!inviteRole;
+  const initialAccountRole = inviteRole && inviteRole !== "advisee" ? "faculty" : "advisee";
+  const [accountRole, setAccountRole] = useState<"faculty" | "advisee">(initialAccountRole);
 
   if (state.status === "check_email") {
     return (
@@ -111,30 +120,56 @@ function SignupForm({ next, inviteRole }: { next: string; inviteRole?: string })
     );
   }
 
-  const roles = inviteRole ? ROLE_OPTIONS.filter((r) => r.value === inviteRole) : ROLE_OPTIONS;
-
   return (
     <form action={action} className="grid gap-4">
       <input type="hidden" name="next" value={next} />
       <Field label="Full name" name="fullName" autoComplete="name" />
       <Field label="Email" name="email" type="email" autoComplete="email" />
       <Field label="Password (8+ characters)" name="password" type="password" autoComplete="new-password" />
-      <label className="grid gap-1.5 text-sm">
-        <span className="font-medium">I am a…</span>
-        <select
-          name="role"
-          defaultValue={roles[0].value}
-          disabled={!!inviteRole}
-          className="h-11 rounded-lg border border-border bg-surface px-3 outline-none focus:ring-2 focus:ring-ring disabled:opacity-70"
-        >
-          {roles.map((r) => (
-            <option key={r.value} value={r.value}>
-              {r.label}
-            </option>
-          ))}
-        </select>
-        {inviteRole && <input type="hidden" name="role" value={inviteRole} />}
-      </label>
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-medium">I am signing up as</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {ACCOUNT_ROLES.map((option) => {
+            const selected = accountRole === option.value;
+            return (
+              <label
+                key={option.value}
+                className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring ${
+                  selected ? "border-accent bg-surface-2" : "border-border bg-surface hover:bg-surface-2"
+                } ${locked ? "cursor-default" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name={locked ? undefined : "role"}
+                  value={option.value}
+                  checked={selected}
+                  onChange={() => setAccountRole(option.value)}
+                  disabled={locked}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border bg-bg ${
+                    selected ? "border-accent" : "border-border"
+                  }`}
+                >
+                  {selected && <span className="size-2.5 rounded-full bg-accent" />}
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-medium">{option.label}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{option.help}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        {locked && <input type="hidden" name="role" value={accountRole} />}
+        <p className="text-xs text-muted">
+          {initialAccountRole === "faculty" && locked
+            ? "This invite is for a faculty role. After confirming your email, sign in and submit the matching role request; a superadmin must approve it before the invite can be redeemed."
+            : "You can request faculty roles after your email is confirmed. Students join groups with invite links."}
+        </p>
+      </fieldset>
       <p className="flex gap-2 text-xs text-muted">
         <Mail className="size-4 shrink-0" />
         You will receive an email to confirm your address. Sign-in stays locked until you confirm.

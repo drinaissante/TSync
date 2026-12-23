@@ -10,6 +10,8 @@ import { queryKeys } from "@/lib/query/keys";
 import type { RequestRow } from "@/lib/query/workspace";
 import { useWorkspace } from "@/components/workspace/workspace-context";
 
+// isFaculty true => inbox (decisions), false => sent requests + consultant code form.
+
 const STAMP: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 export type InboxRequest = RequestRow;
@@ -47,7 +49,7 @@ const RequestCard = memo(function RequestCard({ request: r, isFaculty, profileId
       return res;
     },
     onMutate: async (accept) => {
-      const key = queryKeys.requests(profileId);
+      const key = queryKeys.requests(profileId, "inbox");
       await qc.cancelQueries({ queryKey: key });
       const previous = qc.getQueryData<InboxRequest[]>(key);
       qc.setQueryData<InboxRequest[]>(key, (old = []) =>
@@ -56,11 +58,11 @@ const RequestCard = memo(function RequestCard({ request: r, isFaculty, profileId
       return { previous };
     },
     onError: (error, _accept, ctx) => {
-      if (ctx?.previous) qc.setQueryData(queryKeys.requests(profileId), ctx.previous);
+      if (ctx?.previous) qc.setQueryData(queryKeys.requests(profileId, "inbox"), ctx.previous);
       toast.error(error instanceof Error ? error.message : "Could not update this request.");
     },
     onSuccess: (res, accept) => {
-      qc.setQueryData<InboxRequest[]>(queryKeys.requests(profileId), (old = []) =>
+      qc.setQueryData<InboxRequest[]>(queryKeys.requests(profileId, "inbox"), (old = []) =>
         old.map((x) => (x.id === r.id ? { ...x, status: accept ? "accepted" : "rejected", groupId: res.groupId ?? x.groupId } : x)),
       );
       toast.success(accept ? "Accepted. The channel is ready." : "Request declined.");
@@ -157,7 +159,7 @@ function ConsultantCodeForm({ profileId }: { profileId: string }) {
       setCode("");
       setNote("");
       toast.success("Request sent to the group's adviser.");
-      qc.invalidateQueries({ queryKey: queryKeys.requests(profileId) });
+      qc.invalidateQueries({ queryKey: queryKeys.requests(profileId, "sent") });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not send the request."),
   });

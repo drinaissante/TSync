@@ -16,7 +16,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <WorkspaceShell
-      user={{ id: user.id, role: user.role, fullName: user.fullName, isSuperadmin: user.isSuperadmin }}
+      user={{
+        id: user.id,
+        role: user.role,
+        capabilities: user.capabilities,
+        fullName: user.fullName,
+        isSuperadmin: user.isSuperadmin,
+      }}
     />
   );
 }

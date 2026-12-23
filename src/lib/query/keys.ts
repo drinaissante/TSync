@@ -5,7 +5,10 @@ export const queryKeys = {
   paper: (channelId: string) => ["paper", channelId] as const,
   messages: (channelId: string) => ["messages", channelId] as const,
 
-  requests: (profileId: string) => ["requests", profileId] as const,
+  requests: (profileId: string, scope: "inbox" | "sent" = "inbox") => ["requests", profileId, scope] as const,
+  facultyRequests: (profileId: string) => ["faculty-requests", profileId] as const,
+  facultyCapabilities: (profileId: string) => ["faculty-capabilities", profileId] as const,
+  adminFacultyRequests: ["admin-faculty-requests"] as const,
   invites: (profileId: string) => ["invites", profileId] as const,
   bookings: (profileId: string) => ["bookings", profileId] as const,
   booking: (id: string) => ["booking", id] as const,

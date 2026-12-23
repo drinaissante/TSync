@@ -20,6 +20,7 @@ import { signOutAction } from "@/app/(auth)/actions";
 import { WorkspaceContext, type WorkspaceUser } from "@/components/workspace/workspace-context";
 import { ChannelView } from "@/components/workspace/channel-view";
 import {
+  AdminRequestsScreen,
   AdminScreen,
   BookingDetailScreen,
   BookingsScreen,
@@ -57,6 +58,7 @@ function parsePath(path: string): Parsed {
   if (clean === "/requests") return { view: "requests" };
   if (clean === "/invites") return { view: "invites" };
   if (clean === "/profile") return { view: "profile" };
+  if (clean === "/admin/requests") return { view: "admin-requests" };
   if (clean === "/admin") return { view: "admin" };
   if (clean === "/guide") return { view: "guide" };
   if (clean === "/changelog") return { view: "changelog" };
@@ -149,7 +151,7 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
             </div>
 
             <nav aria-label="Primary" className="mt-7 flex flex-col gap-0.5">
-              {navForRole(user.role, user.isSuperadmin).map((item) => (
+              {navForRole(user.role, user.isSuperadmin, user.capabilities).map((item) => (
                 <NavButton key={item.href} item={item} path={path} onNavigate={navigate} collapsed={collapsed} />
               ))}
             </nav>
@@ -247,6 +249,8 @@ function WorkspaceView({ parsed, user }: { parsed: Parsed; user: WorkspaceUser }
       return <ProfileScreen user={user} />;
     case "admin":
       return <AdminScreen user={user} />;
+    case "admin-requests":
+      return <AdminRequestsScreen user={user} />;
     case "guide":
       return <GuideScreen user={user} />;
     case "changelog":
@@ -358,7 +362,10 @@ function MobileDock({
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const items = useMemo(() => navForRole(user.role, user.isSuperadmin), [user.role, user.isSuperadmin]);
+  const items = useMemo(
+    () => navForRole(user.role, user.isSuperadmin, user.capabilities),
+    [user.role, user.capabilities, user.isSuperadmin],
+  );
   const primary = items.slice(0, PRIMARY_SLOTS);
   const overflow = items.slice(PRIMARY_SLOTS);
   const { data: channels } = useChannelsQuery();

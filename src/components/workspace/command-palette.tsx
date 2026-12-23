@@ -61,7 +61,7 @@ export function CommandPalette({ user }: { user: WorkspaceUser }) {
 
   const items = useMemo<PaletteItem[]>(() => {
     if (!open) return [];
-    const pages: PaletteItem[] = navForRole(user.role, user.isSuperadmin).map((item) => ({
+    const pages: PaletteItem[] = navForRole(user.role, user.isSuperadmin, user.capabilities).map((item) => ({
       id: `page:${item.href}`,
       label: item.label,
       hint: "Page",
@@ -84,7 +84,7 @@ export function CommandPalette({ user }: { user: WorkspaceUser }) {
     return all.filter(
       (item) => item.label.toLowerCase().includes(term) || item.hint.toLowerCase().includes(term),
     );
-  }, [open, qc, query, user.role, user.isSuperadmin]);
+  }, [open, qc, query, user.role, user.capabilities, user.isSuperadmin]);
 
   const safeIndex = items.length === 0 ? 0 : Math.min(activeIndex, items.length - 1);
 

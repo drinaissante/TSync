@@ -5,22 +5,23 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LuEllipsisVertical as MoreVertical, LuX as X, LuLogOut as LogOut } from "react-icons/lu";
 import { navForRole, type NavItem } from "@/lib/nav";
-import { ROLE_LABEL, APP_VERSION, type Role } from "@/lib/types";
+import { ROLE_LABEL, APP_VERSION, type AccountRole, type FacultyCapability } from "@/lib/types";
 import { THEMES } from "@/lib/theme";
 import { useTheme } from "@/components/providers";
 
 const PRIMARY_SLOTS = 3;
 
 type Props = {
-  role: Role;
+  role: AccountRole;
   isSuperadmin: boolean;
+  capabilities?: FacultyCapability[];
   displayName: string;
   children: React.ReactNode;
   signOutAction?: () => void;
 };
 
-export function AppShell({ role, isSuperadmin, displayName, children, signOutAction }: Props) {
-  const items = navForRole(role, isSuperadmin);
+export function AppShell({ role, isSuperadmin, capabilities = [], displayName, children, signOutAction }: Props) {
+  const items = navForRole(role, isSuperadmin, capabilities);
   return (
     <div className="min-h-dvh flex flex-col">
       <div className="flex flex-1">

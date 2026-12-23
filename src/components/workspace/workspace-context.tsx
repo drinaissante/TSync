@@ -1,11 +1,12 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { Role } from "@/lib/types";
+import type { AccountRole, FacultyCapability } from "@/lib/types";
 
 export type WorkspaceUser = {
   id: string;
-  role: Role;
+  role: AccountRole;
+  capabilities: FacultyCapability[];
   fullName: string;
   isSuperadmin: boolean;
 };

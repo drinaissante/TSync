@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Routes that require a signed-in account. Everything else is public. */
-const PROTECTED = ["/dashboard", "/groups", "/schedule", "/bookings", "/requests", "/profile", "/invites", "/join", "/admin"];
+const PROTECTED = ["/dashboard", "/groups", "/schedule", "/bookings", "/requests", "/profile", "/invites", "/join", "/admin", "/admin/requests"];
 
 function supabaseOrigins(): string[] {
   try {

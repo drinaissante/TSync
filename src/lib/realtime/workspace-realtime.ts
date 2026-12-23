@@ -12,7 +12,11 @@ import type { AvailabilityRow, HostedBooking } from "@/components/schedule/sched
 import type { Role } from "@/lib/types";
 import {
   fetchConsultation,
+  mapFacultyRequest,
   mapRequest,
+  resolveRequester,
+  type AdminFacultyRequestRow,
+  type FacultyRequestRow,
   type InviteRow,
   type NoteRow,
   type RequestRow,
@@ -211,7 +215,8 @@ export function usePaperRealtime(channelId: string, paperId: string | null, late
 
 export function useRequestsRealtime(profileId: string, isFaculty: boolean) {
   const qc = useQueryClient();
-  const key = queryKeys.requests(profileId);
+  const scope = isFaculty ? "inbox" : "sent";
+  const key = queryKeys.requests(profileId, scope);
   const filter = isFaculty ? `target_profile_id=eq.${profileId}` : `requester_profile_id=eq.${profileId}`;
 
   const handlers: RealtimeHandler[] = [
@@ -247,7 +252,96 @@ export function useRequestsRealtime(profileId: string, isFaculty: boolean) {
     });
   }
 
-  useRealtimeHandlers(`requests:${profileId}`, handlers);
+  useRealtimeHandlers(`requests:${profileId}:${scope}`, handlers);
+}
+
+/* ---------- faculty role requests & capabilities ---------- */
+
+export function useFacultyRequestsRealtime(profileId: string) {
+  const qc = useQueryClient();
+  const key = queryKeys.facultyRequests(profileId);
+  const handlers: RealtimeHandler[] = [
+    {
+      table: "faculty_role_requests",
+      filter: `profile_id=eq.${profileId}`,
+      onRow: (p) => {
+        if (p.eventType === "DELETE") {
+          const id = (p.old as { id?: string }).id;
+          if (id) qc.setQueryData<FacultyRequestRow[]>(key, (prev = []) => prev.filter((r) => r.id !== id));
+          return;
+        }
+        const row = mapFacultyRequest(p.new as Parameters<typeof mapFacultyRequest>[0]);
+        qc.setQueryData<FacultyRequestRow[]>(key, (prev = []) =>
+          upsertById(
+            prev.filter(
+              (r) => !(r.id.startsWith("temp-") && r.requestedRole === row.requestedRole && r.note === row.note),
+            ),
+            row,
+          ).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        );
+      },
+    },
+  ];
+  useRealtimeHandlers(`faculty-requests:${profileId}`, handlers);
+}
+
+export function useFacultyCapabilitiesRealtime(profileId: string) {
+  const qc = useQueryClient();
+  const key = queryKeys.facultyCapabilities(profileId);
+  const handlers: RealtimeHandler[] = [
+    {
+      table: "faculty_capabilities",
+      filter: `profile_id=eq.${profileId}`,
+      onRow: (p) => {
+        if (p.eventType === "DELETE") {
+          const capability = (p.old as { capability?: string }).capability;
+          if (!capability) return;
+          qc.setQueryData<string[]>(key, (prev = []) => prev.filter((c) => c !== capability));
+          return;
+        }
+        const capability = (p.new as { capability?: string }).capability;
+        if (!capability) return;
+        qc.setQueryData<string[]>(key, (prev = []) =>
+          prev.includes(capability) ? prev : [...prev, capability].sort((a, b) => a.localeCompare(b)),
+        );
+      },
+    },
+  ];
+  useRealtimeHandlers(`faculty-capabilities:${profileId}`, handlers);
+}
+
+export function useAdminFacultyRequestsRealtime() {
+  const qc = useQueryClient();
+  const key = queryKeys.adminFacultyRequests;
+  const handlers: RealtimeHandler[] = [
+    {
+      table: "faculty_role_requests",
+      onRow: async (p) => {
+        if (p.eventType === "DELETE") {
+          const id = (p.old as { id?: string }).id;
+          if (id) qc.setQueryData<AdminFacultyRequestRow[]>(key, (prev = []) => prev.filter((r) => r.id !== id));
+          return;
+        }
+        const base = mapFacultyRequest(p.new as Parameters<typeof mapFacultyRequest>[0]);
+        const existing = qc.getQueryData<AdminFacultyRequestRow[]>(key)?.find((r) => r.profileId === base.profileId);
+        const info = existing
+          ? { name: existing.requesterName, email: existing.requesterEmail }
+          : await resolveRequester(base.profileId);
+        const row: AdminFacultyRequestRow = {
+          ...base,
+          requesterName: info.name,
+          requesterEmail: info.email,
+        };
+        qc.setQueryData<AdminFacultyRequestRow[]>(key, (prev = []) =>
+          upsertById(
+            prev.filter((r) => !(r.id.startsWith("temp-") && r.profileId === row.profileId && r.requestedRole === row.requestedRole)),
+            row,
+          ).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        );
+      },
+    },
+  ];
+  useRealtimeHandlers("admin-faculty-requests", handlers);
 }
 
 /* ---------- invite links ---------- */

@@ -97,7 +97,7 @@ export function ChannelView({ channelId, user }: { channelId: string; user: Work
   const myMembership = members.find((m) => m.id === user.id);
   const isLeader = myMembership?.subRole === "leader";
   const isMember = !!myMembership;
-  const isConsultant = user.role === "consultant" && !staff && !isMember;
+  const isConsultant = user.role === "faculty" && !staff && !isMember;
   const paper = paperQ.data;
 
   return (

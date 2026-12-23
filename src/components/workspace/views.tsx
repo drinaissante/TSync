@@ -15,6 +15,7 @@ import { MyConsultations } from "@/components/bookings/my-consultations";
 import { ConsultationDetail } from "@/components/bookings/consultation-detail";
 import { ScheduleEditor } from "@/components/schedule/schedule-editor";
 import { AdminDirectory } from "@/components/admin/admin-users";
+import { FacultyRequestsAdmin } from "@/components/admin/faculty-requests";
 import { DetailLoading, ListPageSkeleton, ScheduleLoading } from "@/components/ui/skeletons";
 import { queryKeys } from "@/lib/query/keys";
 import {
@@ -25,7 +26,7 @@ import {
   type ProfileBundle,
 } from "@/lib/query/workspace";
 import { useScheduleRealtime } from "@/lib/realtime/workspace-realtime";
-import { APP_VERSION, ROLE_LABEL, type Role } from "@/lib/types";
+import { APP_VERSION, ROLE_LABEL, type AccountRole } from "@/lib/types";
 import { useWorkspace, type WorkspaceUser } from "@/components/workspace/workspace-context";
 
 export function ChannelsView() {
@@ -41,10 +42,10 @@ export function ChannelsView() {
 }
 
 export function DashboardScreen({ user }: { user: WorkspaceUser }) {
-  if (user.role !== "adviser" && user.role !== "co_adviser") {
+  if (user.role !== "faculty") {
     return (
       <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
-        The dashboard is available to advisers and co-advisers.
+        The dashboard is available to faculty accounts.
       </div>
     );
   }
@@ -52,23 +53,49 @@ export function DashboardScreen({ user }: { user: WorkspaceUser }) {
 }
 
 export function RequestsScreen({ user }: { user: WorkspaceUser }) {
-  const isFaculty = user.role === "adviser" || user.role === "co_adviser";
+  const canAdvise = user.role === "faculty" && (user.capabilities.includes("adviser") || user.capabilities.includes("co_adviser"));
+  const canConsult = user.role === "faculty" && user.capabilities.includes("consultant");
+
+  if (!canAdvise && !canConsult) {
+    return (
+      <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+        Requests are available once a superadmin approves an adviser, co-adviser, or consultant role for your faculty account.
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-6">
       <header>
         <h1 className="text-2xl sm:text-3xl font-medium">Requests</h1>
         <p className="mt-1 text-sm text-muted">
-          {isFaculty ? "Requests sent to you by students and consultants." : "Requests you have sent to advisers."}
+          {canAdvise && canConsult
+            ? "Requests sent to you, plus the groups you asked to consult for."
+            : canAdvise
+              ? "Requests sent to you by students and consultants."
+              : "Requests you have sent to advisers."}
         </p>
       </header>
-      <RequestsLive profileId={user.id} isFaculty={isFaculty} />
+      {canAdvise && (
+        <section className="grid gap-3">
+          {canConsult && <h2 className="text-sm font-medium text-muted">Inbox</h2>}
+          <RequestsLive profileId={user.id} isFaculty />
+        </section>
+      )}
+      {canConsult && (
+        <section className="grid gap-3">
+          {canAdvise && <h2 className="text-sm font-medium text-muted">Consultant requests</h2>}
+          <RequestsLive profileId={user.id} isFaculty={false} />
+        </section>
+      )}
     </div>
   );
 }
 
 export function InvitesScreen({ user }: { user: WorkspaceUser }) {
-  if (user.role !== "adviser" && user.role !== "co_adviser") {
-    return <p className="text-sm text-muted">Invite links are available to advisers and co-advisers.</p>;
+  const canAdvise = user.role === "faculty" && (user.capabilities.includes("adviser") || user.capabilities.includes("co_adviser"));
+  if (!canAdvise) {
+    return <p className="text-sm text-muted">Invite links require an approved adviser or co-adviser role.</p>;
   }
   return (
     <div className="grid gap-6">
@@ -132,8 +159,12 @@ export function JoinScreen({ code, user }: { code: string; user: WorkspaceUser }
 }
 
 export function ScheduleScreen({ user }: { user: WorkspaceUser }) {
-  if (user.role !== "adviser" && user.role !== "co_adviser" && user.role !== "consultant") {
-    return <p className="text-sm text-muted">Scheduling is available to faculty and consultants.</p>;
+  if (user.role !== "faculty" || user.capabilities.length === 0) {
+    return (
+      <p className="text-sm text-muted">
+        Scheduling is available once a superadmin approves an adviser, co-adviser, or consultant role for your faculty account.
+      </p>
+    );
   }
   return <ScheduleContent user={user} />;
 }
@@ -428,7 +459,7 @@ export function AdminScreen({ user }: { user: WorkspaceUser }) {
       <header>
         <h1 className="text-2xl sm:text-3xl font-medium">Admin</h1>
         <p className="mt-1 text-sm text-muted">
-          Change a role here. A user must be removed from their groups before their role can change.
+          Change an account type here. Remove the user from their groups first. Faculty roles are approved from Role requests.
         </p>
       </header>
       <AdminDirectory currentUserId={user.id} isSuperadmin={user.isSuperadmin} />
@@ -436,33 +467,36 @@ export function AdminScreen({ user }: { user: WorkspaceUser }) {
   );
 }
 
-const GUIDE: Record<Role, { title: string; steps: string[] }> = {
-  adviser: {
-    title: "For advisers and co-advisers",
+export function AdminRequestsScreen({ user }: { user: WorkspaceUser }) {
+  if (!user.isSuperadmin) {
+    return (
+      <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+        This page is only available to superadmins.
+      </p>
+    );
+  }
+  return (
+    <div className="grid gap-6">
+      <header>
+        <h1 className="text-2xl sm:text-3xl font-medium">Role requests</h1>
+        <p className="mt-1 text-sm text-muted">
+          Approve or reject faculty requests for Adviser, Co-adviser, and Consultant roles. Approved roles take effect immediately.
+        </p>
+      </header>
+      <FacultyRequestsAdmin />
+    </div>
+  );
+}
+
+const GUIDE: Record<AccountRole, { title: string; steps: string[] }> = {
+  faculty: {
+    title: "For faculty",
     steps: [
-      "Create a group by approving a request in Requests, or by inviting students from a group channel.",
-      "Share the invite link (Invite link panel in a channel). Links expire after 7 days and use a max-uses limit you set.",
-      "Review the pinned paper, then open it so the view receipt is recorded. Status shows Unreviewed or Viewed.",
+      "Your account starts as Faculty. On the Dashboard, request Adviser, Co-adviser, or Consultant roles; a superadmin reviews each request.",
+      "Once approved, your role unlocks the matching tools: advising lets you approve group requests and create invite links; consulting lets you request groups by code and be booked for consultations.",
+      "Review the pinned paper in a group channel and open it so the view receipt is recorded. Status shows Unreviewed or Viewed.",
       "Set your weekly availability and scan your timetable on Schedule. Busy time blocks bookings automatically.",
-      "Use the Dashboard to see active groups, consultations this week, and the updated-papers queue.",
-      "Switch Accepting requests off on the Dashboard if you are not taking new groups.",
-    ],
-  },
-  co_adviser: {
-    title: "For co-advisers",
-    steps: [
-      "You have the same channel, paper review, scheduling and dashboard tools as an adviser for your assigned groups.",
-      "Join a group through an invite link from the group's adviser.",
-      "Review papers and open them to record your view.",
-    ],
-  },
-  consultant: {
-    title: "For consultants",
-    steps: [
-      "Ask a group's adviser for the group code, then request the group from Requests.",
-      "Once accepted, you can read the group channel and papers, but you can't upload or change them.",
-      "Set your availability and timetable on Schedule so students can book you.",
-      "Accept or decline consultation requests from groups that invite you.",
+      "Use the Dashboard to see active groups, consultations this week, and the updated-papers queue. Switch Accepting requests off if you are not taking new groups.",
     ],
   },
   advisee: {

@@ -34,7 +34,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   return (
     <AuthShell
       title={`Join ${preview.group_name}`}
-      subtitle={`You were invited as ${roleLabel === "Advisee" && preview.target_sub_role === "leader" ? "a group leader" : roleLabel.toLowerCase()}. Sign in or create an account to continue.`}
+      subtitle={`You were invited as ${preview.target_role === "advisee" && preview.target_sub_role === "leader" ? "a group leader" : roleLabel.toLowerCase()}. Sign in or create an account to continue.`}
     >
       {user && !user.confirmed && (
         <p className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">

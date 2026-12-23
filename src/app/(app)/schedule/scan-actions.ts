@@ -23,8 +23,8 @@ export type ApplyResult = { ok: true; count: number } | { ok: false; error: stri
 /** Runs one Gemini extraction for an uploaded timetable. Called only on an explicit user click. */
 export async function scanTimetableAction(path: string, mime: string): Promise<ScanResult> {
   const me = await getCurrentUser();
-  if (!me || (me.role !== "adviser" && me.role !== "co_adviser" && me.role !== "consultant")) {
-    return { ok: false, error: "Only faculty and consultants can scan timetables." };
+  if (!me || me.role !== "faculty" || me.capabilities.length === 0) {
+    return { ok: false, error: "Only approved faculty and consultants can scan timetables." };
   }
   if (!path.startsWith(`${me.id}/`)) return { ok: false, error: "Invalid file path." };
   if (!TIMETABLE_MIME[mime]) return { ok: false, error: "Upload a JPG, PNG, WebP image or a PDF." };
@@ -72,6 +72,9 @@ export async function applyTimetableAction(input: unknown): Promise<ApplyResult>
 
   const me = await getCurrentUser();
   if (!me) return { ok: false, error: "Sign in again to continue." };
+  if (me.role !== "faculty" || me.capabilities.length === 0) {
+    return { ok: false, error: "Only approved faculty and consultants can update timetable blocks." };
+  }
   const supabase = await createClient();
 
   const { error: delErr } = await supabase

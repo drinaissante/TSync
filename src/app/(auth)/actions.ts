@@ -66,7 +66,7 @@ export async function signUpAction(_prev: AuthState, formData: FormData): Promis
       fullName: z.string().trim().min(1, "Enter your name.").max(120),
       email: emailSchema,
       password: passwordSchema,
-      role: z.enum(["adviser", "co_adviser", "consultant", "advisee"]),
+      role: z.enum(["faculty", "advisee"]),
       next: z.string().optional(),
     })
     .safeParse({
