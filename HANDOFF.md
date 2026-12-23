@@ -6,7 +6,7 @@ This document is written for an AI agent (or contributor) picking up TSync to un
 
 TSync is a thesis consultation and channel workspace for advisers, co-advisers, consultants, and students (advisees). Each thesis group gets a private channel with a pinned paper (version history + review receipts), messaging, invite links, weekly availability, AI timetable scanning, and consultation booking with notes. Advisers get a dashboard; superadmins manage roles.
 
-**Current state:** v0.3.7, feature-complete core, deployed on Vercel with Supabase Free, Gemini free tier, and hCaptcha. Local `main` is 7 commits ahead of `origin/main`. The owner pushes; agents commit locally only.
+**Current state:** v0.4.0, feature-complete core plus quick wins (change summaries, unread/read states, reschedule + `.ics`, editable profile, command palette, printable defense summary), deployed on Vercel with Supabase Free, Gemini free tier, and hCaptcha. Agents commit locally only; the owner pushes.
 
 **License:** PolyForm Noncommercial 1.0.0 (no commercial use without permission).
 
@@ -117,9 +117,9 @@ Roles: `adviser`, `co_adviser`, `consultant`, `advisee` (sub-role `leader` | `me
 - `admin_list_users()` RPC, `admin_set_role(p_user, p_role)` RPC; cannot change own role; trigger `protect_profile_fields` guards role/superadmin and protected columns. Controls stack full-width on phones.
 
 ### 3.11 Profile (`/profile`)
-- Read-only identity card: initials avatar, name, role, leader/member badge, superadmin indicator.
-- Lists the user's thesis groups with teammates and a link into the channel, plus "Groups you supervise" for staff. Empty state points users to their adviser for an invite link.
-- There is no profile editing form yet: the name comes from signup metadata, and timezone is edited on `/schedule`.
+- Identity card: initials avatar, name, role, leader/member badge, superadmin indicator; thesis groups with teammates and links into channels, plus supervised groups.
+- Editable details card: display name, time zone, booking buffer via `updateProfileAction` (zod + `getUser()` in a Server Action). Updates own profile columns only (never role/superadmin), preserves `timezone_auto` unless the zone changes, selects the row back to catch silent RLS no-ops, and calls `auth.updateUser({ data: { full_name } })` when the name changes so the landing header stays in sync; the shell `fullName` state updates live through `WorkspaceContext.setDisplayName`.
+- Also: Cmd/Ctrl+K command palette (role nav + cached channels, no requests), unread channel states + "New messages" divider, `.ics` downloads and in-place consultation rescheduling, and a print-only defense readiness summary with **Export summary** on channel pages.
 
 ### 3.12 Changelog (`/changelog`) & thesis guide (`/guide`)
 - `/changelog` displays the project changelog (served from `CHANGELOG.md` via `/api/changelog`). `/guide` is static guidance content rendered in the shell.
@@ -199,7 +199,7 @@ Roles: `adviser`, `co_adviser`, `consultant`, `advisee` (sub-role `leader` | `me
 
 ## 6. Database
 
-**Run order (`supabase/`):** `01_core.sql` → `02_requests_dashboard.sql` → `03_superadmin.sql` → `04_storage_and_grants.sql` → `05_paper_collaboration.sql` → `06_booking.sql` → `07_performance.sql` → `08_realtime.sql` → `09_timezone_auto.sql`.
+**Run order (`supabase/`):** `01_core.sql` → `02_requests_dashboard.sql` → `03_superadmin.sql` → `04_storage_and_grants.sql` → `05_paper_collaboration.sql` → `06_booking.sql` → `07_performance.sql` → `08_realtime.sql` → `09_timezone_auto.sql` → `10_quick_wins.sql` (change summaries, channel read states/unread RPC, self-excluding reschedule RPC, dashboard `changeSummary`, realtime publication).
 
 **Tables (all RLS-enabled)**
 - `profiles`: one row per auth user; full_name, email, role, timezone, timezone_auto, booking_buffer_min, accepting_requests, is_superadmin. Created by the `handle_new_user` trigger from signup metadata.
@@ -207,9 +207,10 @@ Roles: `adviser`, `co_adviser`, `consultant`, `advisee` (sub-role `leader` | `me
 - `group_members`: group_id, profile_id, member_role (`leader` | `member`); one leader per group.
 - `group_consultants`: group_id, consultant_id, status (`pending` | `accepted`), requested_by.
 - `papers`: one per group.
-- `paper_versions`: paper_id, version_no, storage_path or link (never both), submitted_at, publisher, timestamps.
+- `paper_versions`: paper_id, version_no, storage_path or link (never both), notes, change_summary (≤500 chars), submitted_at, publisher, timestamps.
 - `paper_views`: version_id, viewer_id, viewed_at.
 - `messages`: group_id, author_id, body, created_at.
+- `channel_read_states`: group_id, profile_id, last_read_at, updated_at (composite PK; own-row RLS; realtime-published). `mark_channel_read(p_group_id, p_read_at)` upserts monotonically using the DB clock; `channel_unread_summary()` returns per-group read/message timestamps + unread count for the signed-in user.
 - `availability_blocks`: owner_id, kind (`available` | `busy`), day_of_week, start_time, end_time, label, source (`manual` | `ai`).
 - `timetable_scans`: owner_id, file_path, model, parsed JSON, created_at.
 - `consultations`: group_id, host_id, requester_id, starts_at, ends_at (trigger), duration_min, mode (`face_to_face` | `online`), room, meeting_link, join_code, status (`booked` | `cancelled`), timestamps.
@@ -319,7 +320,7 @@ Docs that must stay in sync: `DESIGN.md` (architecture/design decisions), `AGENT
 ## 10. Conventions for any AI agent working here
 
 - **Never push** unless the user explicitly asks to push in that same message. Commit locally only (no tags unless asked). Conventional Commits (`feat(scope):`, `fix(scope):`, `refactor:`, `docs:`, `style:`, `chore:`), one logical change per commit.
-- **Release versioning:** bump `version` in `package.json` and add the matching top `CHANGELOG.md` entry for every release (current `0.3.7`). Update `DESIGN.md` when architecture or design behavior changes.
+- **Release versioning:** bump `version` in `package.json` and add the matching top `CHANGELOG.md` entry for every release (current `0.4.0`). Update `DESIGN.md` when architecture or design behavior changes.
 - **Verification:** `npx tsc --noEmit`, `npx eslint src scripts`, and `npx next build` must all pass. For auth or database changes, also test with a real signed-in browser session; the type checker cannot see RLS or grant problems.
 - **Free-tier discipline:** fetch with TanStack Query and `staleTime`; select only needed columns; no polling (realtime through `useRealtimeSubscriptions` with filters, one channel per feature, unsubscribe on unmount); Gemini only from explicit user clicks with saved results, model list tried once each in order; no `useEffect` fetch loops.
 - Dynamic pages that read cookies call `await connection()` first.
@@ -337,9 +338,8 @@ Docs that must stay in sync: `DESIGN.md` (architecture/design decisions), `AGENT
 - No video hosting; online consultations use pasted links or auto-generated `/join/[code]` codes (no video).
 - No recurring consultations, rescheduling flow, waitlists, or group sessions — only book and cancel.
 - No file attachments beyond paper versions/timetable scans; no inline PDF viewer, annotations/comments on versions, or version diffing.
-- No search across messages/papers/groups; no unread counts or read markers for messages.
-- No richer adviser analytics (beyond the dashboard metrics), exports, or reports.
-- No profile editing beyond signup and schedule timezone.
+- No search across messages/papers/groups; channel unread counts and read markers exist, but not message-level read receipts.
+- No richer adviser analytics (beyond the dashboard metrics), exports (other than the browser-print defense summary and `.ics`), or reports.
 - No billing, subscription, entitlements, or organization tenancy; superadmin is SQL-promoted only.
 - Public requests have per-network/per-email rate limits and CAPTCHA only; no email verification.
 - Rate limits are per hashed network IP, so shared Wi-Fi shares a limit.
@@ -377,4 +377,4 @@ General implementation steps:
 
 ---
 
-*Last updated for v0.3.7. Verify details against the source before relying on exact column names or limits — migrations are the source of truth.*
+*Last updated for v0.4.0. Verify details against the source before relying on exact column names or limits — migrations are the source of truth.*

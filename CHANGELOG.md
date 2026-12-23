@@ -3,6 +3,21 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.4.0]
+
+### Added
+- Paper version change summaries (`change_summary`, up to 500 chars): optional/recommended input in the version composer, shown under the pinned-paper stamp, in version history, and in the adviser's updated-papers queue (dashboard RPC includes `changeSummary`).
+- Per-user channel read states and unread counts: `channel_read_states` table with RLS, `mark_channel_read` and `channel_unread_summary` RPCs, realtime cache patching for read states and new messages, dot + mono unread counts in sidebar, More sheet and channel cards, and a "New messages" divider when reopening an unread channel.
+- In-place consultation rescheduling: validated `rescheduleConsultationAction` wrapping the atomic `reschedule_consultation` RPC, inline reschedule panel on consultation detail (host/requester, duration, free-slot picker reusing `booking_slots`, optional reason) with optimistic cache updates and rollback.
+- Client-side `.ics` calendar downloads (`src/lib/booking/ics.ts`) for booked consultations on the detail page and bookings list; no server round trip.
+- Editable profile details: display name, manual timezone and booking buffer via `updateProfileAction`, syncing `profiles` + auth metadata and updating the live shell header; role/superadmin remain protected.
+- Command palette (`Cmd+K` / `Ctrl+K`) for jumping to role pages and cached channels, with keyboard navigation, focus trap/restore and zero server requests.
+- Printable defense readiness summary on channel pages (`Export summary`) with print-only dossier, readiness checklist, paper status and version history, plus print CSS that resets shell chrome and theme tokens to a paper-friendly palette.
+
+### Fixed
+- `reschedule_consultation` no longer references a non-existent `consultations.updated_at` column, excludes the consultation being moved from the slot check, guards null start times and maps exclusion conflicts to "Selected slot is no longer available".
+- Database run order now includes `supabase/10_quick_wins.sql`.
+
 ## [0.3.7]
 
 ### Changed
