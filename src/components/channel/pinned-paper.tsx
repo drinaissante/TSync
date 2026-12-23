@@ -20,6 +20,7 @@ export type PaperVersion = {
   storagePath: string | null;
   externalUrl: string | null;
   notes: string;
+  changeSummary: string | null;
   createdAt: string;
   submittedAt: string | null;
   uploadedBy: string;
@@ -138,6 +139,9 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
               <p className="mt-1 font-serif text-lg font-medium leading-snug">
                 {latest.kind === "file" ? "Uploaded document" : "Linked document"}
               </p>
+              {latest.changeSummary && (
+                <p className="mt-1 break-words text-sm text-fg line-clamp-3">{latest.changeSummary}</p>
+              )}
               {latest.notes && <p className="mt-1 text-sm text-muted line-clamp-2">{latest.notes}</p>}
               <div className="mt-2 text-xs">
                 {latest.submittedAt ? (
@@ -204,7 +208,8 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
             <li key={v.id} className="flex items-center justify-between gap-3 px-4 py-2 sm:px-5">
               <span className="min-w-0 truncate">
                 <span className="font-mono text-xs">v{v.versionNo}</span> · {v.kind === "file" ? "File" : "Link"} · {v.uploadedBy}
-                {v.notes && <span className="text-muted"> — {v.notes}</span>}
+                {v.changeSummary && <span className="text-fg"> — {v.changeSummary}</span>}
+                {v.notes && <span className="text-muted"> ({v.notes})</span>}
               </span>
               <span className="shrink-0 font-mono text-[11px] text-muted"><LocalTime value={v.createdAt} kind="date" /></span>
             </li>
@@ -250,6 +255,7 @@ function VersionComposer({
   const qc = useQueryClient();
   const [mode, setMode] = useState<"file" | "link">("file");
   const [notes, setNotes] = useState("");
+  const [changeSummary, setChangeSummary] = useState("");
   const [link, setLink] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -281,6 +287,7 @@ function VersionComposer({
       storagePath: null,
       externalUrl: validatedLink,
       notes: notes.trim(),
+      changeSummary: changeSummary.trim() || null,
       createdAt: now,
       submittedAt: null,
       uploadedBy: viewerName,
@@ -313,6 +320,7 @@ function VersionComposer({
         storagePath: storagePath ?? undefined,
         externalUrl: validatedLink ?? undefined,
         notes: notes.trim(),
+        changeSummary: changeSummary.trim(),
       });
       setProgress(null);
       if (res.ok) {
@@ -327,6 +335,7 @@ function VersionComposer({
               storagePath,
               externalUrl: validatedLink,
               notes: notes.trim(),
+              changeSummary: created.changeSummary ?? (changeSummary.trim() || null),
               createdAt: created.createdAt,
               submittedAt: null,
               uploadedBy: viewerName,
@@ -383,14 +392,28 @@ function VersionComposer({
           className="h-11 sm:h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
         />
       )}
-      <textarea
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        maxLength={1000}
-        rows={2}
-        placeholder="What changed in this version? (optional)"
-        className="rounded-lg border border-border bg-surface p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-      />
+      <label className="grid gap-1 text-sm">
+        <span className="text-xs font-medium text-muted">Change summary (optional, recommended)</span>
+        <textarea
+          value={changeSummary}
+          onChange={(e) => setChangeSummary(e.target.value)}
+          maxLength={500}
+          rows={2}
+          placeholder="What changed in this version? e.g. Revised Chapter 2; added survey results."
+          className="rounded-lg border border-border bg-surface p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+        />
+      </label>
+      <label className="grid gap-1 text-sm">
+        <span className="text-xs font-medium text-muted">Additional notes (optional)</span>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          maxLength={1000}
+          rows={2}
+          placeholder="Anything else your group should know."
+          className="rounded-lg border border-border bg-surface p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+        />
+      </label>
       <div className="flex justify-end">
         <button disabled={busy} className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-60">
           {busy && <Loader2 className="size-4 animate-spin" />} {progress ?? "Publish version"}

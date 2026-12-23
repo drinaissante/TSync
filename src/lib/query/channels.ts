@@ -133,7 +133,7 @@ export async function fetchPaper(channelId: string): Promise<PaperBundle> {
 
   const { data: vs, error: vErr } = await supabase
     .from("paper_versions")
-    .select("id, version_no, storage_path, external_url, notes, created_at, submitted_at, profiles!paper_versions_uploaded_by_fkey(full_name)")
+    .select("id, version_no, storage_path, external_url, notes, change_summary, created_at, submitted_at, profiles!paper_versions_uploaded_by_fkey(full_name)")
     .eq("paper_id", paper.id)
     .order("version_no", { ascending: false })
     .limit(20);
@@ -142,7 +142,7 @@ export async function fetchPaper(channelId: string): Promise<PaperBundle> {
   const versions: PaperVersion[] = (vs ?? []).map(
     (v: {
       id: string; version_no: number; storage_path: string | null; external_url: string | null;
-      notes: string; created_at: string; submitted_at: string | null; profiles: unknown;
+      notes: string; change_summary: string | null; created_at: string; submitted_at: string | null; profiles: unknown;
     }) => ({
       id: v.id,
       versionNo: v.version_no,
@@ -150,6 +150,7 @@ export async function fetchPaper(channelId: string): Promise<PaperBundle> {
       storagePath: v.storage_path,
       externalUrl: v.external_url,
       notes: v.notes,
+      changeSummary: v.change_summary ?? null,
       createdAt: v.created_at,
       submittedAt: v.submitted_at,
       uploadedBy: (v.profiles as unknown as { full_name: string } | null)?.full_name ?? "Unknown",

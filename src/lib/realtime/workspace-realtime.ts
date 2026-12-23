@@ -159,7 +159,7 @@ export function usePaperRealtime(channelId: string, paperId: string | null, late
         }
         const row = p.new as {
           id: string; version_no: number; storage_path: string | null; external_url: string | null;
-          notes: string; created_at: string; submitted_at: string | null; uploaded_by: string;
+          notes: string; change_summary: string | null; created_at: string; submitted_at: string | null; uploaded_by: string;
         };
         const uploadedBy = await resolveName(qc, channelId, row.uploaded_by, "Member");
         const version: PaperVersion = {
@@ -169,6 +169,7 @@ export function usePaperRealtime(channelId: string, paperId: string | null, late
           storagePath: row.storage_path,
           externalUrl: row.external_url,
           notes: row.notes,
+          changeSummary: row.change_summary ?? null,
           createdAt: row.created_at,
           submittedAt: row.submitted_at,
           uploadedBy,

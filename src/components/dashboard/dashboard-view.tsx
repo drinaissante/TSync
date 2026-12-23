@@ -17,6 +17,7 @@ type QueueItem = {
   groupName: string;
   versionNo: number;
   submittedAt: string;
+  changeSummary: string | null;
   viewerName: string | null;
   firstView: string | null;
 };
@@ -146,6 +147,9 @@ const QueueRow = memo(function QueueRow({ item }: { item: QueueItem }) {
         <p className="text-xs text-muted">
           <span className="font-mono">v{item.versionNo}</span> · submitted <LocalTime value={item.submittedAt} options={STAMP} />
         </p>
+        {item.changeSummary && (
+          <p className="mt-1 break-words text-sm text-fg line-clamp-2">{item.changeSummary}</p>
+        )}
         <p className={`mt-1.5 flex items-center gap-1.5 text-xs font-medium ${viewed ? "text-success" : "text-warning"}`}>
           <span className="size-1.5 rounded-full bg-current" />
           {viewed ? (

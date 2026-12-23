@@ -5,7 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { validatePaperLink } from "@/lib/validation/paper";
 
 export type ActionResult =
-  | { ok: true; message?: string; version?: { id: string; versionNo: number; createdAt: string } }
+  | {
+      ok: true;
+      message?: string;
+      version?: { id: string; versionNo: number; createdAt: string; changeSummary: string | null };
+    }
   | { ok: false; error: string };
 
 const uuid = z.string().uuid();
@@ -17,10 +21,12 @@ export async function addPaperVersionAction(input: {
   storagePath?: string;
   externalUrl?: string;
   notes: string;
+  changeSummary?: string;
 }): Promise<ActionResult> {
   const groupId = uuid.safeParse(input.groupId);
   if (!groupId.success) return { ok: false, error: "Invalid group." };
   const notes = (input.notes ?? "").trim().slice(0, 1000);
+  const changeSummary = (input.changeSummary ?? "").trim().slice(0, 500) || null;
 
   let storagePath: string | null = null;
   let externalUrl: string | null = null;
@@ -62,16 +68,22 @@ export async function addPaperVersionAction(input: {
       storage_path: storagePath,
       external_url: externalUrl,
       notes,
+      change_summary: changeSummary,
       uploaded_by: user.user.id,
     })
-    .select("id, version_no, created_at")
+    .select("id, version_no, created_at, change_summary")
     .single();
   if (error || !inserted) return { ok: false, error: "You do not have permission to publish a version for this paper." };
 
   return {
     ok: true,
     message: `Version ${nextNo} published.`,
-    version: { id: inserted.id, versionNo: inserted.version_no, createdAt: inserted.created_at },
+    version: {
+      id: inserted.id,
+      versionNo: inserted.version_no,
+      createdAt: inserted.created_at,
+      changeSummary: (inserted.change_summary as string | null) ?? null,
+    },
   };
 }
 
