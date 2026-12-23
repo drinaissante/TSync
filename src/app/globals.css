@@ -167,10 +167,23 @@ button:not(:disabled):active {
   }
 }
 
-/* Native hCaptcha checkbox: centered 303×78 host; no scaling or override so taps and challenge overlay behave normally. */
+/* Native hCaptcha checkbox: centered 303×78 host; no custom UI. On phones zoom shrinks the
+   real widget (layout-aware, unlike transform scale); tablet/desktop keep the full size. */
 .hcaptcha-host {
   position: relative;
   z-index: 10;
+}
+@supports (zoom: 1) {
+  @media (max-width: 639px) {
+    .hcaptcha-host {
+      zoom: 0.86;
+    }
+  }
+  @media (max-width: 359px) {
+    .hcaptcha-host {
+      zoom: 0.82;
+    }
+  }
 }
 
 @keyframes view-enter {

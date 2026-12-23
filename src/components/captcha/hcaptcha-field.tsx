@@ -89,8 +89,8 @@ export function HcaptchaField({ resetSignal, onToken }: { resetSignal?: unknown;
   return (
     <>
       <Script src={`https://js.hcaptcha.com/1/api.js?render=explicit&onload=${CALLBACK}`} strategy="afterInteractive" />
-      {/* Negative margin borrows the card padding on phones so the real 303px checkbox fits at 320px. */}
-      <div className="-mx-4 overflow-x-auto sm:mx-0">
+      {/* Mobile zoom (CSS) shrinks the real 303px widget to ~261px; overflow-x-auto is only a sub-320px safety net. */}
+      <div className="flex w-full justify-center overflow-x-auto">
         <div ref={ref} className="hcaptcha-host mx-auto min-h-[78px] w-[303px]" />
       </div>
     </>

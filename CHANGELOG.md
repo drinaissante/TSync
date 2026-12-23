@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.3.7]
+
+### Changed
+- Native hCaptcha checkbox is visibly smaller on phones via CSS `zoom` on the widget host (`0.86` ≤639px, `0.82` ≤359px, `@supports (zoom: 1)`), keeping the real rectangular widget; tablet/desktop remain 303×78. Removed the negative-margin wrapper.
+
 ## [0.3.6]
 
 ### Fixed
