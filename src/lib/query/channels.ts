@@ -7,6 +7,64 @@ import type { Role, SubRole } from "@/lib/types";
 import type { PaperVersion, ViewReceipt } from "@/components/channel/pinned-paper";
 import type { ChannelMessage } from "@/components/channel/message-thread";
 
+export type ChannelSummary = {
+  id: string;
+  name: string;
+  thesis_title: string;
+  unreadCount: number;
+  lastReadAt: string | null;
+  lastMessageAt: string | null;
+};
+
+type UnreadSummaryRow = {
+  group_id: string;
+  last_read_at: string | null;
+  last_message_at: string | null;
+  unread_count: number | string;
+};
+
+export async function fetchChannels(): Promise<ChannelSummary[]> {
+  const supabase = createClient();
+  const [groupsRes, summaryRes] = await Promise.all([
+    supabase.from("groups").select("id, name, thesis_title").order("created_at", { ascending: false }),
+    supabase.rpc("channel_unread_summary"),
+  ]);
+  if (groupsRes.error) throw groupsRes.error;
+  if (summaryRes.error) throw summaryRes.error;
+
+  const summary = new Map<string, UnreadSummaryRow>();
+  for (const row of (summaryRes.data ?? []) as UnreadSummaryRow[]) summary.set(row.group_id, row);
+
+  return (groupsRes.data ?? []).map((g: { id: string; name: string; thesis_title: string }) => {
+    const s = summary.get(g.id);
+    return {
+      id: g.id,
+      name: g.name,
+      thesis_title: g.thesis_title,
+      unreadCount: Number(s?.unread_count ?? 0),
+      lastReadAt: s?.last_read_at ?? null,
+      lastMessageAt: s?.last_message_at ?? null,
+    };
+  });
+}
+
+/** Marks a channel read up to the database clock and patches the cached channel summary. */
+export async function markChannelRead(qc: QueryClient, channelId: string): Promise<string | null> {
+  const { data, error } = await createClient().rpc("mark_channel_read", { p_group_id: channelId });
+  if (error) return null;
+  const lastReadAt = typeof data === "string" ? data : null;
+  if (!lastReadAt) return null;
+
+  qc.setQueryData<ChannelSummary[]>(queryKeys.channels, (old = []) =>
+    old.map((c) => {
+      if (c.id !== channelId) return c;
+      const nextRead = c.lastReadAt && c.lastReadAt > lastReadAt ? c.lastReadAt : lastReadAt;
+      return { ...c, lastReadAt: nextRead, unreadCount: 0 };
+    }),
+  );
+  return lastReadAt;
+}
+
 export type ChannelRow = {
   id: string;
   name: string;
@@ -24,15 +82,6 @@ export type ChannelBundle = {
   members: ChannelMember[];
   consultants: string[];
 };
-
-export async function fetchChannels() {
-  const { data, error } = await createClient()
-    .from("groups")
-    .select("id, name, thesis_title")
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return (data ?? []) as { id: string; name: string; thesis_title: string }[];
-}
 
 export async function fetchChannel(channelId: string): Promise<ChannelBundle | null> {
   const supabase = createClient();

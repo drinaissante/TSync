@@ -53,6 +53,7 @@ Run these files in the Supabase SQL Editor, **in this order**. Each file is safe
 7. `supabase/07_performance.sql`: indexes and lighter RLS helpers for hot paths
 8. `supabase/08_realtime.sql`: publishes tables for Supabase Realtime (channel, bookings, schedule, requests, invite links, dashboard)
 9. `supabase/09_timezone_auto.sql`: adds `profiles.timezone_auto` so the schedule page auto-detects and auto-saves the browser time zone
+10. `supabase/10_quick_wins.sql`: paper `change_summary`, `channel_read_states` + `mark_channel_read` (unread counts), self-excluding `reschedule_consultation`, dashboard queue `changeSummary`, `channel_unread_summary`, and realtime publication for read states
 
 Then in **Authentication → Providers**, keep Email enabled with "Confirm email" on. Google is not used.
 

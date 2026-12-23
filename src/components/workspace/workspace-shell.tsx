@@ -34,7 +34,7 @@ import {
   RequestsScreen,
   ScheduleScreen,
 } from "@/components/workspace/views";
-import { prefetchChannel, useChannelsQuery } from "@/lib/query/channels";
+import { prefetchChannel, useChannelsQuery, type ChannelSummary } from "@/lib/query/channels";
 import { queryKeys } from "@/lib/query/keys";
 import { useRealtimeHandlers, type RealtimeHandler } from "@/lib/realtime/subscribe";
 import { createClient } from "@/lib/supabase/client";
@@ -549,17 +549,31 @@ function useChannelsListRealtime(userId: string) {
   const qc = useQueryClient();
   const key = queryKeys.channels;
 
-  const upsertChannel = (row: ChannelListRow | null) => {
-    if (!row) return;
-    qc.setQueryData<ChannelListRow[]>(key, (old = []) => {
+  // Merge into existing rows so unread counts / read timestamps survive group updates.
+  const upsertChannel = (row: ChannelListRow) => {
+    qc.setQueryData<ChannelSummary[]>(key, (old = []) => {
       const idx = old.findIndex((c) => c.id === row.id);
-      if (idx === -1) return [row, ...old];
-      return old.map((c) => (c.id === row.id ? row : c));
+      if (idx === -1) {
+        return [{ ...row, unreadCount: 0, lastReadAt: null, lastMessageAt: null }, ...old];
+      }
+      const prev = old[idx];
+      const next = old.slice();
+      next[idx] = {
+        ...prev,
+        name: row.name,
+        thesis_title: row.thesis_title,
+      };
+      return next;
     });
   };
   const removeChannel = (id?: string) => {
     if (!id) return;
-    qc.setQueryData<ChannelListRow[]>(key, (old = []) => old.filter((c) => c.id !== id));
+    qc.setQueryData<ChannelSummary[]>(key, (old = []) => old.filter((c) => c.id !== id));
+  };
+  const patchChannel = (id: string, updater: (channel: ChannelSummary) => ChannelSummary) => {
+    qc.setQueryData<ChannelSummary[]>(key, (old = []) =>
+      old.map((c) => (c.id === id ? updater(c) : c)),
+    );
   };
 
   const handlers: RealtimeHandler[] = [
@@ -583,7 +597,10 @@ function useChannelsListRealtime(userId: string) {
           return;
         }
         const row = p.new as { profile_id: string; group_id: string };
-        if (row.profile_id === userId) upsertChannel(await fetchChannelRow(row.group_id));
+        if (row.profile_id === userId) {
+          const fetched = await fetchChannelRow(row.group_id);
+          if (fetched) upsertChannel(fetched);
+        }
       },
     },
     {
@@ -596,8 +613,42 @@ function useChannelsListRealtime(userId: string) {
         }
         const row = p.new as { consultant_id: string; group_id: string; status: string };
         if (row.consultant_id !== userId) return;
-        if (row.status === "accepted") upsertChannel(await fetchChannelRow(row.group_id));
-        else removeChannel(row.group_id);
+        if (row.status === "accepted") {
+          const fetched = await fetchChannelRow(row.group_id);
+          if (fetched) upsertChannel(fetched);
+        } else removeChannel(row.group_id);
+      },
+    },
+    {
+      table: "messages",
+      event: "INSERT",
+      onRow: (p) => {
+        const row = p.new as { group_id?: string; created_at?: string; author_id?: string };
+        if (!row.group_id || !row.created_at) return;
+        patchChannel(row.group_id, (c) => {
+          if (c.lastMessageAt && c.lastMessageAt >= row.created_at!) return c;
+          const alreadyRead = !!c.lastReadAt && c.lastReadAt >= row.created_at!;
+          const mine = row.author_id === userId;
+          return {
+            ...c,
+            lastMessageAt: row.created_at!,
+            unreadCount: alreadyRead || mine ? c.unreadCount : c.unreadCount + 1,
+          };
+        });
+      },
+    },
+    {
+      table: "channel_read_states",
+      filter: `profile_id=eq.${userId}`,
+      onRow: (p) => {
+        if (p.eventType === "DELETE") return;
+        const row = p.new as { group_id?: string; last_read_at?: string };
+        if (!row.group_id || !row.last_read_at) return;
+        patchChannel(row.group_id, (c) => {
+          const lastReadAt = c.lastReadAt && c.lastReadAt > row.last_read_at! ? c.lastReadAt : row.last_read_at!;
+          const covered = !c.lastMessageAt || c.lastMessageAt <= lastReadAt;
+          return { ...c, lastReadAt, unreadCount: covered ? 0 : c.unreadCount };
+        });
       },
     },
   ];
