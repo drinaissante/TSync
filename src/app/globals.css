@@ -167,8 +167,13 @@ button:not(:disabled):active {
   }
 }
 
-/* hCaptcha embeds: keep the iframe above siblings and receiving taps on touch devices. */
+/* hCaptcha embeds: standard checkbox scaled to fit narrow cards; keep it above siblings and tappable. */
+.hcaptcha-fit {
+  width: 100%;
+  max-width: 303px;
+}
 .hcaptcha-host {
+  --hcaptcha-scale: 1;
   position: relative;
   z-index: 10;
   touch-action: manipulation;
@@ -178,6 +183,8 @@ button:not(:disabled):active {
   position: relative;
   z-index: 10;
   pointer-events: auto !important;
+  transform: scale(var(--hcaptcha-scale, 1));
+  transform-origin: top left;
 }
 .hcaptcha-host textarea {
   pointer-events: none;

@@ -72,7 +72,7 @@ Storage buckets: `papers` (private, one folder per group) and `timetables` (priv
 - All form controls are 16px on mobile (global CSS rule in `globals.css`, overriding utility text sizes) to stop iOS Safari zoom on focus.
 - Headings use `text-2xl sm:text-3xl` for page titles; long names use `break-words` or `truncate` inside `min-w-0` containers.
 - The pinned paper is sticky only from `lg` up, so it does not occupy most of a phone viewport. The mobile header keeps name + sign-out within 320px; the More sheet locks body scroll and manages focus (focus Close on open, trap Tab, restore focus to More).
-- hCaptcha renders `size: "compact"` below 420px so auth and request cards fit 320–360px screens.
+- hCaptcha always renders the standard `normal` checkbox (compact rendered as an unreliable small cube on mobile). `hcaptcha-fit` measures the available width with `ResizeObserver` and scales the host + iframe (`--hcaptcha-scale = min(1, width / 303)`) with `transform-origin: top left`, so it fits 320–360px cards while hit-testing stays aligned with the visual checkbox.
 - The mobile dock stays fixed at the bottom with safe-area padding; content reserves bottom space (`pb-28` main, footer `pb-24`) so nothing is hidden behind it.
 
 ## Motion and sidebar

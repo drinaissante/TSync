@@ -3,6 +3,11 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.3.3]
+
+### Fixed
+- hCaptcha on mobile showed as a tiny unclickable cube because of `size: "compact"`. It now always renders the standard checkbox, scaled to fit the card via `ResizeObserver` (`--hcaptcha-scale`), with the host/iframe kept above siblings and receiving taps.
+
 ## [0.3.2]
 
 ### Added

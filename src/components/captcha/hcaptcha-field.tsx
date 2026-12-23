@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Script from "next/script";
+
+const WIDGET_WIDTH = 303;
+const WIDGET_HEIGHT = 78;
 
 type HCaptchaApi = {
   render: (
@@ -42,22 +45,43 @@ function api(): HCaptchaApi | undefined {
  */
 export function HcaptchaField({ resetSignal, onToken }: { resetSignal?: unknown; onToken?: (token: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
   const onTokenRef = useRef(onToken);
+  // Start at 1 so SSR/first client render match; ResizeObserver fits it right after mount.
+  const [scale, setScale] = useState(1);
+
   useEffect(() => {
     onTokenRef.current = onToken;
   });
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const update = () => {
+      const width = wrap.clientWidth;
+      if (width > 0) setScale(Math.min(1, width / WIDGET_WIDTH));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(wrap);
+    window.addEventListener("orientationchange", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("orientationchange", update);
+    };
+  }, []);
 
   useEffect(() => {
     if (!SITE_KEY) return;
     const attempt = () => {
       const hc = api();
       if (!ref.current || !hc || widgetId.current) return;
-      // Compact widget fits inside 320–360px cards; the default 303px widget overflows narrow phones.
-      const compact = typeof window !== "undefined" && window.matchMedia("(max-width: 419px)").matches;
+      // Always use the standard checkbox; the compact size rendered as an unreliable small cube on phones.
+      // The host is scaled to fit narrow cards below via --hcaptcha-scale.
       widgetId.current = hc.render(ref.current, {
         sitekey: SITE_KEY,
-        size: compact ? "compact" : "normal",
+        size: "normal",
         callback: (token) => onTokenRef.current?.(token),
         "expired-callback": () => onTokenRef.current?.(""),
         "error-callback": () => onTokenRef.current?.(""),
@@ -90,7 +114,19 @@ export function HcaptchaField({ resetSignal, onToken }: { resetSignal?: unknown;
   return (
     <>
       <Script src={`https://js.hcaptcha.com/1/api.js?render=explicit&onload=${CALLBACK}`} strategy="afterInteractive" />
-      <div ref={ref} className="hcaptcha-host w-full min-h-[78px]" />
+      <div ref={wrapRef} className="hcaptcha-fit w-full">
+        <div
+          ref={ref}
+          className="hcaptcha-host"
+          style={
+            {
+              "--hcaptcha-scale": String(scale),
+              width: Math.round(WIDGET_WIDTH * scale),
+              height: Math.round(WIDGET_HEIGHT * scale),
+            } as CSSProperties
+          }
+        />
+      </div>
     </>
   );
 }
