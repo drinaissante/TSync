@@ -35,6 +35,7 @@ import {
   ScheduleScreen,
 } from "@/components/workspace/views";
 import { prefetchChannel, useChannelsQuery, type ChannelSummary } from "@/lib/query/channels";
+import { CommandPalette } from "@/components/workspace/command-palette";
 import { queryKeys } from "@/lib/query/keys";
 import { useRealtimeHandlers, type RealtimeHandler } from "@/lib/realtime/subscribe";
 import { createClient } from "@/lib/supabase/client";
@@ -66,6 +67,8 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
   const initial = usePathname();
   const [path, setPath] = useState(() => initial || "/dashboard");
   const [collapsed, setCollapsed] = useState(false);
+  const [fullName, setFullName] = useState(user.fullName);
+  const currentUser = useMemo<WorkspaceUser>(() => ({ ...user, fullName }), [user, fullName]);
 
   useEffect(() => {
     const onPop = () => setPath(window.location.pathname + window.location.search);
@@ -102,7 +105,10 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
     window.scrollTo(0, 0);
   }, []);
 
-  const nav = useMemo(() => ({ path, navigate }), [path, navigate]);
+  const nav = useMemo(
+    () => ({ path, navigate, setDisplayName: setFullName }),
+    [path, navigate],
+  );
   const parsed = useMemo(() => parsePath(path), [path]);
 
   useChannelsListRealtime(user.id);
@@ -113,7 +119,7 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
         <div className="flex flex-1">
           <aside
             aria-label="Sidebar"
-            className={`sidebar-shell hidden md:flex shrink-0 flex-col gap-1 overflow-x-hidden border-r border-border bg-surface py-5 sticky top-0 h-dvh ${
+            className={`sidebar-shell hidden md:flex print:hidden shrink-0 flex-col gap-1 overflow-x-hidden border-r border-border bg-surface py-5 sticky top-0 h-dvh ${
               collapsed ? "w-14 px-2" : "w-60 px-4"
             }`}
           >
@@ -166,7 +172,7 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
           </aside>
 
           <div className="flex-1 min-w-0 flex flex-col">
-            <header className="sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-3 border-b border-border bg-surface/90 backdrop-blur px-4 h-14">
+            <header className="sticky top-0 z-30 print:hidden flex items-center justify-between gap-2 sm:gap-3 border-b border-border bg-surface/90 backdrop-blur px-4 h-14">
               <div className="md:hidden min-w-0">
                 <Link href="/" prefetch={false} className="inline-flex h-11 items-center font-serif text-xl font-medium tracking-tight">
                   TSync
@@ -175,7 +181,7 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
               <div className="hidden md:block text-xs text-muted">Signed in as</div>
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <div className="min-w-0 text-right">
-                  <p className="text-sm font-medium truncate max-w-32 sm:max-w-40">{user.fullName}</p>
+                  <p className="text-sm font-medium truncate max-w-32 sm:max-w-40">{currentUser.fullName}</p>
                   <p className="text-xs text-muted truncate">{ROLE_LABEL[user.role]}</p>
                 </div>
                 <form action={signOutAction}>
@@ -190,13 +196,13 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
               </div>
             </header>
 
-            <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-7 pb-28 md:pb-12">
+            <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-7 pb-28 md:pb-12 print:max-w-none print:p-0">
               <div key={`${parsed.view}:${parsed.param ?? ""}`} className="view-enter">
-                <WorkspaceView parsed={parsed} user={user} />
+                <WorkspaceView parsed={parsed} user={currentUser} />
               </div>
             </main>
 
-            <footer className="border-t border-border bg-surface mt-auto">
+            <footer className="border-t border-border bg-surface mt-auto print:hidden">
               <div className="mx-auto max-w-6xl px-4 py-3 pb-24 md:pb-3 flex flex-col gap-1 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
                 <p>
                   © <span suppressHydrationWarning>{new Date().getFullYear()}</span> TSync · <span className="font-mono">v{APP_VERSION}</span> ·{" "}
@@ -210,7 +216,8 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
           </div>
         </div>
 
-        <MobileDock path={path} user={user} onNavigate={navigate} />
+        <MobileDock path={path} user={currentUser} onNavigate={navigate} />
+        <CommandPalette user={currentUser} />
       </div>
     </WorkspaceContext.Provider>
   );
@@ -398,7 +405,7 @@ function MobileDock({
     <>
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden print:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
       >
         <ul className="grid grid-cols-4">
           {primary.map((item) => {
@@ -435,7 +442,7 @@ function MobileDock({
       </nav>
 
       {moreOpen && (
-        <div className="md:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="More">
+        <div className="md:hidden print:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="More">
           <button className="absolute inset-0 bg-black/40" aria-label="Close" onClick={() => setMoreOpen(false)} />
           <div
             ref={sheetRef}

@@ -271,3 +271,44 @@ html[data-motion="reduced"] .skeleton {
 html[data-motion="reduced"] .sidebar-shell {
   transition-duration: 1ms;
 }
+
+/* Print: clean manuscript-on-paper palette and layout for the defense summary. */
+@media print {
+  html,
+  html[data-theme] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f5f5f2;
+    --fg: #111111;
+    --muted: #555555;
+    --accent: #1d4ed8;
+    --accent-fg: #ffffff;
+    --border: #d6d6d2;
+    --ring: #1d4ed8;
+    --danger: #b91c1c;
+    --success: #15803d;
+    --warning: #a16207;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  body {
+    overflow: visible !important;
+  }
+  main {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .view-enter {
+    animation: none !important;
+  }
+  .print\:line-clamp-none {
+    display: block !important;
+    overflow: visible !important;
+    -webkit-line-clamp: unset !important;
+  }
+}

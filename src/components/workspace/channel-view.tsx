@@ -11,8 +11,10 @@ import {
   type ChannelSummary,
 } from "@/lib/query/channels";
 import { useChannelRealtime, usePaperRealtime } from "@/lib/realtime/workspace-realtime";
+import { LuPrinter as Printer } from "react-icons/lu";
 import { PinnedPaper } from "@/components/channel/pinned-paper";
 import { MessageThread } from "@/components/channel/message-thread";
+import { DefenseDossier } from "@/components/channel/defense-dossier";
 import { InviteLinksPanel } from "@/components/channel/invite-links-panel";
 import { ChannelLoading } from "@/components/ui/skeletons";
 import { ROLE_LABEL } from "@/lib/types";
@@ -99,42 +101,57 @@ export function ChannelView({ channelId, user }: { channelId: string; user: Work
   const paper = paperQ.data;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
-      <section className="min-w-0 grid gap-4">
-        <header>
-          <p className="text-sm text-muted">Thesis group</p>
-          <h1 className="mt-1 text-xl sm:text-2xl font-medium tracking-tight break-words">{group.name}</h1>
-          <p className="mt-1 text-sm text-muted line-clamp-2">{group.thesis_title || "Thesis title not set yet"}</p>
+    <div className="grid gap-4 lg:grid-cols-[1fr_18rem] print:block">
+      <section className="min-w-0 grid gap-4 print:block">
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between print:block">
+          <div className="min-w-0">
+            <p className="text-sm text-muted">Thesis group</p>
+            <h1 className="mt-1 text-xl sm:text-2xl font-medium tracking-tight break-words">{group.name}</h1>
+            <p className="mt-1 text-sm text-muted line-clamp-2 print:line-clamp-none">{group.thesis_title || "Thesis title not set yet"}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex h-11 sm:h-10 w-fit shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2 transition-colors print:hidden"
+          >
+            <Printer className="size-4" /> Export summary
+          </button>
         </header>
 
-        {paperQ.isPending ? (
-          <div className="skeleton h-28 w-full rounded-xl" aria-hidden="true" />
-        ) : (
-          <PinnedPaper
+        <DefenseDossier group={group} members={members} consultants={consultants} paper={paper} />
+
+        <div className="print:hidden">
+          {paperQ.isPending ? (
+            <div className="skeleton h-28 w-full rounded-xl" aria-hidden="true" />
+          ) : (
+            <PinnedPaper
+              groupId={group.id}
+              paperId={paper?.paperId ?? null}
+              versions={paper?.versions ?? []}
+              receipts={paper?.receipts ?? []}
+              viewerId={user.id}
+              viewerName={user.fullName}
+              viewerIsStaff={staff}
+              viewerCanPublish={isMember}
+              viewerIsConsultant={isConsultant}
+            />
+          )}
+        </div>
+
+        <div className="print:hidden">
+          <MessageThread
             groupId={group.id}
-            paperId={paper?.paperId ?? null}
-            versions={paper?.versions ?? []}
-            receipts={paper?.receipts ?? []}
             viewerId={user.id}
             viewerName={user.fullName}
-            viewerIsStaff={staff}
-            viewerCanPublish={isMember}
-            viewerIsConsultant={isConsultant}
+            messages={messagesQ.data ?? []}
+            isPending={messagesQ.isPending}
+            unreadSince={marker?.channelId === channelId ? marker.since : null}
+            showUnreadDivider={!!marker && marker.channelId === channelId && marker.show}
           />
-        )}
-
-        <MessageThread
-          groupId={group.id}
-          viewerId={user.id}
-          viewerName={user.fullName}
-          messages={messagesQ.data ?? []}
-          isPending={messagesQ.isPending}
-          unreadSince={marker?.channelId === channelId ? marker.since : null}
-          showUnreadDivider={!!marker && marker.channelId === channelId && marker.show}
-        />
+        </div>
       </section>
 
-      <aside className="grid gap-4 content-start">
+      <aside className="grid gap-4 content-start print:hidden">
         <div className="rounded-xl border border-border bg-surface p-4">
           <h2 className="text-sm font-medium">
             Members <span className="font-normal tabular-nums text-muted">{members.length}</span>

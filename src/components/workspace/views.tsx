@@ -1,7 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { LuShieldCheck as ShieldCheck } from "react-icons/lu";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { LuLoaderCircle as Loader2, LuShieldCheck as ShieldCheck } from "react-icons/lu";
+import { updateProfileAction } from "@/app/(app)/profile/actions";
+import { TIMEZONES } from "@/lib/booking/timezones";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { GroupsLive } from "@/components/groups/groups-live";
 import { RequestsLive } from "@/components/requests/requests-live";
@@ -18,6 +22,7 @@ import {
   useJoinConsultationQuery,
   useProfileViewQuery,
   useScheduleQuery,
+  type ProfileBundle,
 } from "@/lib/query/workspace";
 import { useScheduleRealtime } from "@/lib/realtime/workspace-realtime";
 import { APP_VERSION, ROLE_LABEL, type Role } from "@/lib/types";
@@ -165,6 +170,7 @@ function initials(name: string) {
 
 export function ProfileScreen({ user }: { user: WorkspaceUser }) {
   const q = useProfileViewQuery(user.id, user.role);
+  const { setDisplayName } = useWorkspace();
   const badge = q.data?.badge ?? (user.role === "advisee" ? null : ROLE_LABEL[user.role]);
 
   return (
@@ -206,48 +212,188 @@ export function ProfileScreen({ user }: { user: WorkspaceUser }) {
         {q.isPending ? (
           <div className="skeleton h-64 rounded-xl" aria-hidden="true" />
         ) : q.isError ? (
-          <p className="text-sm text-danger">Could not load your groups.</p>
-        ) : q.data.thesisGroups.length === 0 && q.data.staffGroups.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
-            You are not in a thesis group yet. Ask your adviser for an invite link.
-          </div>
+          <p className="text-sm text-danger">Could not load your profile.</p>
         ) : (
           <>
-            {q.data.thesisGroups.map((g) => (
-              <section key={g.id} className="grid gap-4 rounded-xl border border-border bg-surface p-5">
-                <div>
-                  <p className="text-sm text-muted">Thesis group</p>
-                  <h2 className="mt-1 text-xl sm:text-2xl font-medium break-words">{g.name}</h2>
-                  <p className="mt-1 text-sm text-muted">{g.thesisTitle || "Thesis title not set yet"}</p>
-                </div>
-                <h3 className="text-sm font-medium text-muted">Members</h3>
-                <ul className="grid gap-2">
-                  {g.teammates.map((t, i) => (
-                    <li key={i} className="flex items-center justify-between gap-2 text-sm">
-                      <span className="truncate">{t.name}</span>
-                      <span className="shrink-0 text-xs text-muted">{t.subRole === "leader" ? "Leader" : "Member"}</span>
-                    </li>
-                  ))}
-                </ul>
-                <ProfileOpenChannel groupId={g.id} />
-              </section>
-            ))}
-            {q.data.staffGroups.length > 0 && (
-              <section className="grid gap-3 rounded-xl border border-border bg-surface p-5">
-                <h2 className="text-sm font-medium">Groups you supervise</h2>
-                <ul className="grid gap-2">
-                  {q.data.staffGroups.map((g) => (
-                    <li key={g.id}>
-                      <ProfileOpenChannel groupId={g.id} label={g.name} sub={g.thesis_title || "No title yet"} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            <ProfileDetailsCard
+              profileId={user.id}
+              initial={q.data}
+              onSaved={(profile, warning) => {
+                setDisplayName(profile.fullName);
+                if (warning) toast.warning(warning);
+                else toast.success("Profile updated.");
+              }}
+            />
+            {q.data.thesisGroups.length === 0 && q.data.staffGroups.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+                You are not in a thesis group yet. Ask your adviser for an invite link.
+              </div>
+            ) : (
+              <>
+                {q.data.thesisGroups.map((g) => (
+                  <section key={g.id} className="grid gap-4 rounded-xl border border-border bg-surface p-5">
+                    <div>
+                      <p className="text-sm text-muted">Thesis group</p>
+                      <h2 className="mt-1 text-xl sm:text-2xl font-medium break-words">{g.name}</h2>
+                      <p className="mt-1 text-sm text-muted">{g.thesisTitle || "Thesis title not set yet"}</p>
+                    </div>
+                    <h3 className="text-sm font-medium text-muted">Members</h3>
+                    <ul className="grid gap-2">
+                      {g.teammates.map((t, i) => (
+                        <li key={i} className="flex items-center justify-between gap-2 text-sm">
+                          <span className="truncate">{t.name}</span>
+                          <span className="shrink-0 text-xs text-muted">{t.subRole === "leader" ? "Leader" : "Member"}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <ProfileOpenChannel groupId={g.id} />
+                  </section>
+                ))}
+                {q.data.staffGroups.length > 0 && (
+                  <section className="grid gap-3 rounded-xl border border-border bg-surface p-5">
+                    <h2 className="text-sm font-medium">Groups you supervise</h2>
+                    <ul className="grid gap-2">
+                      {q.data.staffGroups.map((g) => (
+                        <li key={g.id}>
+                          <ProfileOpenChannel groupId={g.id} label={g.name} sub={g.thesis_title || "No title yet"} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </>
             )}
           </>
         )}
       </div>
     </div>
+  );
+}
+
+const PROFILE_FIELD_CLS =
+  "h-11 sm:h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
+
+function ProfileDetailsCard({
+  profileId,
+  initial,
+  onSaved,
+}: {
+  profileId: string;
+  initial: ProfileBundle;
+  onSaved: (profile: { fullName: string; timezone: string; bufferMin: number }, warning?: string) => void;
+}) {
+  const qc = useQueryClient();
+  const key = queryKeys.profile(profileId);
+  const [fullName, setFullName] = useState(initial.fullName);
+  const [timezone, setTimezone] = useState(initial.timezone);
+  const [buffer, setBuffer] = useState(String(initial.bufferMin));
+
+  const zones = useMemo(
+    () => (TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES]),
+    [timezone],
+  );
+
+  const mutation = useMutation({
+    mutationFn: async (vars: { fullName: string; timezone: string; bufferMin: number }) => {
+      const res = await updateProfileAction(vars);
+      if (!res.ok) throw new Error(res.error);
+      return res;
+    },
+    onMutate: async (vars) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<ProfileBundle>(key);
+      if (previous) {
+        qc.setQueryData<ProfileBundle>(key, {
+          ...previous,
+          fullName: vars.fullName,
+          timezone: vars.timezone,
+          bufferMin: vars.bufferMin,
+        });
+      }
+      return { previous };
+    },
+    onError: (error, _vars, ctx) => {
+      if (ctx?.previous) qc.setQueryData(key, ctx.previous);
+      toast.error(error instanceof Error ? error.message : "Could not save your profile.");
+    },
+    onSuccess: (res) => {
+      qc.setQueryData<ProfileBundle>(key, (prev) => (prev ? { ...prev, ...res.profile } : prev));
+      onSaved(res.profile, res.warning);
+    },
+    onSettled: () => {},
+  });
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (mutation.isPending) return;
+    const name = fullName.trim();
+    if (!name) {
+      toast.error("Enter your name.");
+      return;
+    }
+    const buf = Number(buffer);
+    if (!Number.isFinite(buf) || buf < 0 || buf > 60) {
+      toast.error("Buffer must be between 0 and 60 minutes.");
+      return;
+    }
+    mutation.mutate({ fullName: name, timezone, bufferMin: Math.round(buf) });
+  }
+
+  return (
+    <section aria-label="Profile details" className="grid gap-4 rounded-xl border border-border bg-surface p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-medium">Your details</h2>
+        <p className="text-xs text-muted">Role changes are handled by a superadmin.</p>
+      </div>
+      <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1.5 text-sm sm:col-span-2">
+          <span className="font-medium">Display name</span>
+          <input
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            maxLength={120}
+            autoComplete="name"
+            required
+            className={PROFILE_FIELD_CLS}
+          />
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium">Time zone</span>
+          <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className={PROFILE_FIELD_CLS}>
+            {zones.map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium">Buffer between consultations (minutes)</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={60}
+            value={buffer}
+            onChange={(e) => setBuffer(e.target.value)}
+            className={PROFILE_FIELD_CLS}
+          />
+        </label>
+        <p className="text-xs text-muted sm:col-span-2">
+          Saving a different time zone sets it manually. The schedule page can switch it back to browser detection.
+          The buffer is applied when students book you.
+        </p>
+        <div className="sm:col-span-2">
+          <button
+            type="submit"
+            disabled={mutation.isPending}
+            className="inline-flex h-11 sm:h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-60"
+          >
+            {mutation.isPending && <Loader2 className="size-4 animate-spin" />} Save profile
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
 

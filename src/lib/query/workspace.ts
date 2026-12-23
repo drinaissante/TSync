@@ -295,6 +295,10 @@ export function useScheduleQuery(profileId: string) {
 /* ---------- profile ---------- */
 
 export type ProfileBundle = {
+  fullName: string;
+  timezone: string;
+  bufferMin: number;
+  timezoneAuto: boolean;
   badge: string | null;
   thesisGroups: { id: string; name: string; thesisTitle: string; subRole: string; teammates: { name: string; subRole: string }[] }[];
   staffGroups: { id: string; name: string; thesis_title: string }[];
@@ -302,12 +306,25 @@ export type ProfileBundle = {
 
 export async function fetchProfileView(profileId: string, role: Role): Promise<ProfileBundle> {
   const supabase = createClient();
-  const [membershipsRes, staffRes] = await Promise.all([
+  const [profileRes, membershipsRes, staffRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("full_name, timezone, booking_buffer_min, timezone_auto")
+      .eq("id", profileId)
+      .maybeSingle(),
     supabase.from("group_members").select("group_id, sub_role, groups(id, name, thesis_title)").eq("profile_id", profileId),
     supabase.from("groups").select("id, name, thesis_title").or(`adviser_id.eq.${profileId},co_adviser_id.eq.${profileId}`),
   ]);
+  if (profileRes.error) throw profileRes.error;
   if (membershipsRes.error) throw membershipsRes.error;
   if (staffRes.error) throw staffRes.error;
+
+  const profileRow = (profileRes.data ?? null) as {
+    full_name: string;
+    timezone: string;
+    booking_buffer_min: number;
+    timezone_auto: boolean;
+  } | null;
 
   const rows = (membershipsRes.data ?? []) as { group_id: string; sub_role: string; groups: unknown }[];
   const groupIds = rows.map((m) => m.group_id);
@@ -342,6 +359,10 @@ export async function fetchProfileView(profileId: string, role: Role): Promise<P
   const badge = first ? (first.subRole === "leader" ? "Leader" : "Member") : null;
   void role;
   return {
+    fullName: profileRow?.full_name ?? "",
+    timezone: profileRow?.timezone ?? "UTC",
+    bufferMin: profileRow?.booking_buffer_min ?? 10,
+    timezoneAuto: profileRow?.timezone_auto ?? true,
     badge,
     thesisGroups,
     staffGroups: (staffRes.data ?? []) as { id: string; name: string; thesis_title: string }[],
