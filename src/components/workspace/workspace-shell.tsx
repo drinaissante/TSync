@@ -113,17 +113,23 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
         <div className="flex flex-1">
           <aside
             aria-label="Sidebar"
-            className={`hidden md:flex shrink-0 flex-col gap-1 border-r border-border bg-surface py-5 sticky top-0 h-dvh ${
-              collapsed ? "w-14 px-1.5" : "w-60 px-4"
+            className={`sidebar-shell hidden md:flex shrink-0 flex-col gap-1 overflow-x-hidden border-r border-border bg-surface py-5 sticky top-0 h-dvh ${
+              collapsed ? "w-14 px-2" : "w-60 px-4"
             }`}
           >
             <div className={`flex items-center gap-2 ${collapsed ? "justify-center" : "justify-between"}`}>
-              {!collapsed && (
-                <Link href="/" prefetch={false} className="flex items-baseline gap-2 text-left">
-                  <span className="font-serif text-xl font-medium tracking-tight">TSync</span>
-                  <span className="text-[11px] text-muted">Thesis workspace</span>
-                </Link>
-              )}
+              <Link
+                href="/"
+                prefetch={false}
+                tabIndex={collapsed ? -1 : undefined}
+                aria-hidden={collapsed || undefined}
+                className={`flex min-w-0 items-baseline gap-2 overflow-hidden whitespace-nowrap text-left transition-opacity duration-150 ${
+                  collapsed ? "pointer-events-none w-0 opacity-0" : "opacity-100"
+                }`}
+              >
+                <span className="font-serif text-xl font-medium tracking-tight">TSync</span>
+                <span className="text-[11px] text-muted">Thesis workspace</span>
+              </Link>
               <button
                 type="button"
                 onClick={toggleSidebar}
@@ -142,17 +148,21 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
               ))}
             </nav>
 
-            {!collapsed && (
-              <>
-                <div className="mt-6 min-h-0 flex-1 overflow-y-auto">
-                  <SidebarChannels path={path} onNavigate={navigate} />
-                </div>
-                <div className="mt-3 grid shrink-0 gap-3">
-                  <ThemePicker />
-                  <MotionPicker />
-                </div>
-              </>
-            )}
+            <div
+              aria-hidden={collapsed || undefined}
+              inert={collapsed || undefined}
+              className={`mt-6 flex min-h-0 flex-1 flex-col overflow-hidden transition-opacity duration-150 ${
+                collapsed ? "pointer-events-none opacity-0" : "opacity-100"
+              }`}
+            >
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <SidebarChannels path={path} onNavigate={navigate} />
+              </div>
+              <div className="mt-3 grid shrink-0 gap-3">
+                <ThemePicker />
+                <MotionPicker />
+              </div>
+            </div>
           </aside>
 
           <div className="flex-1 min-w-0 flex flex-col">
@@ -259,12 +269,17 @@ function NavButton({
       aria-current={active ? "page" : undefined}
       aria-label={collapsed ? item.label : undefined}
       title={collapsed ? item.label : undefined}
-      className={`flex h-9 items-center rounded-lg text-left text-sm ${
-        collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"
-      } ${active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"}`}
+      className={`flex h-9 w-full items-center gap-2.5 whitespace-nowrap rounded-lg px-2.5 text-left text-sm ${
+        active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"
+      }`}
     >
       <Icon className={`size-4 shrink-0 ${active ? "text-accent" : ""}`} />
-      {collapsed ? <span className="sr-only">{item.label}</span> : item.label}
+      <span
+        aria-hidden={collapsed || undefined}
+        className={`transition-opacity duration-150 ${collapsed ? "opacity-0" : "opacity-100"}`}
+      >
+        {item.label}
+      </span>
     </button>
   );
 }

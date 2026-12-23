@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { LuArrowRight as ArrowRight } from "react-icons/lu";
 import { AppFooter } from "@/components/app-shell";
+import { createClient } from "@/lib/supabase/server";
 
 const NOTES = [
   {
@@ -21,15 +22,29 @@ const NOTES = [
 export default async function Home() {
   // Dynamic rendering is required so Next.js can attach the per-request CSP nonce.
   await connection();
+  // Lightweight local JWT check: lets the landing page reflect an existing session without blocking or signing out.
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const signedIn = !!claimsData?.claims.sub;
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4">
-        <Link href="/" prefetch={false} className="font-serif text-xl font-medium tracking-tight">
+        <Link href="/" prefetch={false} className="inline-flex h-11 items-center font-serif text-xl font-medium tracking-tight">
           TSync
         </Link>
-        <Link href="/login" className="inline-flex h-11 items-center px-2 text-sm font-medium text-accent hover:underline underline-offset-4">
-          Sign in
-        </Link>
+        {signedIn ? (
+          <Link
+            href="/dashboard"
+            prefetch={false}
+            className="inline-flex h-11 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg"
+          >
+            Open workspace
+          </Link>
+        ) : (
+          <Link href="/login" className="inline-flex h-11 items-center px-2 text-sm font-medium text-accent hover:underline underline-offset-4">
+            Sign in
+          </Link>
+        )}
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-20">
@@ -43,18 +58,30 @@ export default async function Home() {
             receipts, and consultations booked around your timetable.
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <Link
-              href="/signup"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-5 text-sm font-medium text-accent-fg"
-            >
-              Create account <ArrowRight className="size-4" />
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex h-11 items-center justify-center rounded-lg border border-border px-5 text-sm font-medium hover:bg-surface-2 transition-colors"
-            >
-              I already have an account
-            </Link>
+            {signedIn ? (
+              <Link
+                href="/dashboard"
+                prefetch={false}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-5 text-sm font-medium text-accent-fg"
+              >
+                Open workspace <ArrowRight className="size-4" />
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/signup"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-5 text-sm font-medium text-accent-fg"
+                >
+                  Create account <ArrowRight className="size-4" />
+                </Link>
+                <Link
+                  href="/login"
+                  className="inline-flex h-11 items-center justify-center rounded-lg border border-border px-5 text-sm font-medium hover:bg-surface-2 transition-colors"
+                >
+                  I already have an account
+                </Link>
+              </>
+            )}
           </div>
         </section>
 

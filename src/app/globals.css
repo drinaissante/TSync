@@ -167,27 +167,15 @@ button:not(:disabled):active {
   }
 }
 
-/* hCaptcha embeds: standard checkbox scaled to fit narrow cards; keep it above siblings and tappable. */
-.hcaptcha-fit {
-  width: 100%;
-  max-width: 303px;
-}
+/* hCaptcha runs invisible; its host stays zero-size and unclipped so the challenge overlay can open. */
 .hcaptcha-host {
-  --hcaptcha-scale: 1;
   position: relative;
-  z-index: 10;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
+  z-index: 30;
+  overflow: visible;
+  pointer-events: none;
 }
 .hcaptcha-host iframe {
-  position: relative;
-  z-index: 10;
   pointer-events: auto !important;
-  transform: scale(var(--hcaptcha-scale, 1));
-  transform-origin: top left;
-}
-.hcaptcha-host textarea {
-  pointer-events: none;
 }
 
 @keyframes view-enter {
@@ -225,6 +213,12 @@ button:not(:disabled):active {
 .sheet-enter {
   animation: sheet-enter 200ms var(--ease-out-strong) both;
 }
+.sidebar-shell {
+  transition:
+    width 200ms var(--ease-out-strong),
+    padding 200ms var(--ease-out-strong);
+  will-change: width;
+}
 
 /* Reduced motion: OS setting applies unless the user chose Motion = On (data-motion="full").
    Motion = Off (data-motion="reduced") forces these rules regardless of the OS setting. */
@@ -245,6 +239,9 @@ button:not(:disabled):active {
   html:not([data-motion="full"]) .skeleton {
     animation: none;
   }
+  html:not([data-motion="full"]) .sidebar-shell {
+    transition-duration: 1ms;
+  }
 }
 
 html[data-motion="reduced"] .view-enter {
@@ -262,4 +259,7 @@ html[data-motion="reduced"] a[href] {
 }
 html[data-motion="reduced"] .skeleton {
   animation: none;
+}
+html[data-motion="reduced"] .sidebar-shell {
+  transition-duration: 1ms;
 }

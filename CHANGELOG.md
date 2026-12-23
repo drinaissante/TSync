@@ -3,6 +3,15 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.3.5]
+
+### Fixed
+- hCaptcha mobile rendering: replaced the scaled/compact iframe with hCaptcha `invisible` mode plus a full-width app-styled "I'm human / Verified" checkbox that opens hCaptcha's own challenge overlay. No more tiny cube or clipped widget; token still lands in `h-captcha-response` and via `onToken`.
+- Clicking the logo no longer looks like a logout: the public landing page now checks the session locally and shows **Open workspace** instead of Sign in / Create account when signed in.
+
+### Added
+- Animated desktop sidebar collapse/expand: 200ms width/padding slide (1ms under reduced motion), labels/brand/pickers fade, hidden content made `inert`/`aria-hidden`, text clipped instead of wrapping.
+
 ## [0.3.4]
 
 ### Added
