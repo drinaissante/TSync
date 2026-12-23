@@ -313,11 +313,20 @@ function SidebarChannels({ path, onNavigate }: { path: string; onNavigate: (path
                   onFocus={() => prefetchChannel(qc, c.id)}
                   onTouchStart={() => prefetchChannel(qc, c.id)}
                   aria-current={active ? "page" : undefined}
-                  className={`flex h-9 w-full items-center rounded-lg px-2.5 text-left text-sm transition-colors ${
+                  className={`flex h-9 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm transition-colors ${
                     active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"
                   }`}
                 >
-                  <span className="truncate">{c.name}</span>
+                  <span className="min-w-0 truncate">{c.name}</span>
+                  {c.unreadCount > 0 && (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums text-accent"
+                      aria-label={`${c.unreadCount} unread`}
+                    >
+                      <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                      {c.unreadCount > 99 ? "99+" : c.unreadCount}
+                    </span>
+                  )}
                 </button>
               </li>
             );
@@ -464,9 +473,18 @@ function MobileDock({
                       <button
                         type="button"
                         onClick={() => onNavigate(`/groups/${c.id}`)}
-                        className="flex h-11 w-full items-center rounded-lg px-2.5 text-left text-sm hover:bg-surface-2"
+                        className="flex h-11 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-surface-2"
                       >
-                        <span className="truncate">{c.name}</span>
+                        <span className="min-w-0 truncate">{c.name}</span>
+                        {c.unreadCount > 0 && (
+                          <span
+                            className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums text-accent"
+                            aria-label={`${c.unreadCount} unread`}
+                          >
+                            <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                            {c.unreadCount > 99 ? "99+" : c.unreadCount}
+                          </span>
+                        )}
                       </button>
                     </li>
                   ))}

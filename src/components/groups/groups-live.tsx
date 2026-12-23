@@ -47,6 +47,15 @@ export function GroupsLive() {
               <span className="block truncate font-serif text-lg font-medium leading-snug">{g.name}</span>
               <span className="mt-0.5 block truncate text-sm text-muted">{g.thesis_title || "Thesis title not set"}</span>
             </span>
+            {g.unreadCount > 0 && (
+              <span
+                className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums text-accent"
+                aria-label={`${g.unreadCount} unread`}
+              >
+                <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                {g.unreadCount > 99 ? "99+" : g.unreadCount}
+              </span>
+            )}
             <ChevronRight className="size-4 shrink-0 text-muted" />
           </button>
         </li>

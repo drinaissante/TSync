@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuLoaderCircle as Loader2, LuSend as Send } from "react-icons/lu";
@@ -25,6 +25,8 @@ type Props = {
   viewerName: string;
   messages: ChannelMessage[];
   isPending?: boolean;
+  unreadSince?: string | null;
+  showUnreadDivider?: boolean;
 };
 
 function mergeMessage(list: ChannelMessage[], message: ChannelMessage) {
@@ -33,7 +35,20 @@ function mergeMessage(list: ChannelMessage[], message: ChannelMessage) {
   return next.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-export const MessageThread = memo(function MessageThread({ groupId, viewerId, viewerName, messages, isPending }: Props) {
+export const MessageThread = memo(function MessageThread({
+  groupId,
+  viewerId,
+  viewerName,
+  messages,
+  isPending,
+  unreadSince = null,
+  showUnreadDivider = false,
+}: Props) {
+  let dividerIndex = -1;
+  if (showUnreadDivider && !isPending && messages.length > 0) {
+    dividerIndex = unreadSince ? messages.findIndex((m) => m.createdAt > unreadSince) : 0;
+  }
+
   return (
     <section aria-label="Channel conversation" className="flex min-h-[24rem] flex-col rounded-xl border border-border bg-surface">
       <header className="border-b border-border px-4 py-3 text-sm font-medium">Conversation</header>
@@ -44,8 +59,17 @@ export const MessageThread = memo(function MessageThread({ groupId, viewerId, vi
             <p>No messages yet. Start the conversation with your group.</p>
           </div>
         )}
-        {messages.map((m) => (
-          <MessageBubble key={m.id} message={m} mine={m.authorId === viewerId} />
+        {messages.map((m, i) => (
+          <Fragment key={m.id}>
+            {i === dividerIndex && (
+              <div role="separator" aria-label="New messages" className="flex items-center gap-2 py-1 text-[11px] font-medium text-accent">
+                <span className="h-px flex-1 bg-accent/30" aria-hidden="true" />
+                New messages
+                <span className="h-px flex-1 bg-accent/30" aria-hidden="true" />
+              </div>
+            )}
+            <MessageBubble message={m} mine={m.authorId === viewerId} />
+          </Fragment>
         ))}
       </div>
       <Composer groupId={groupId} viewerId={viewerId} viewerName={viewerName} />

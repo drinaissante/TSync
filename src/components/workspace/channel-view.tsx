@@ -1,6 +1,15 @@
 "use client";
 
-import { useChannelQuery, useMessagesQuery, usePaperQuery } from "@/lib/query/channels";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  markChannelRead,
+  useChannelQuery,
+  useChannelsQuery,
+  useMessagesQuery,
+  usePaperQuery,
+  type ChannelSummary,
+} from "@/lib/query/channels";
 import { useChannelRealtime, usePaperRealtime } from "@/lib/realtime/workspace-realtime";
 import { PinnedPaper } from "@/components/channel/pinned-paper";
 import { MessageThread } from "@/components/channel/message-thread";
@@ -11,13 +20,55 @@ import { useWorkspace, type WorkspaceUser } from "@/components/workspace/workspa
 
 export function ChannelView({ channelId, user }: { channelId: string; user: WorkspaceUser }) {
   const { navigate } = useWorkspace();
+  const qc = useQueryClient();
   const channelQ = useChannelQuery(channelId);
   const paperQ = usePaperQuery(channelId);
   const messagesQ = useMessagesQuery(channelId);
+  const channelsQ = useChannelsQuery();
 
   useChannelRealtime(channelId);
   const latestId = paperQ.data?.versions[0]?.id ?? null;
   usePaperRealtime(channelId, paperQ.data?.paperId ?? null, latestId);
+
+  // Capture the last-read cutoff once per channel open so the "New messages" divider
+  // stays visible for this viewing session even after mark_channel_read clears unread.
+  const [marker, setMarker] = useState<{ channelId: string; since: string | null; show: boolean } | null>(null);
+  if (marker?.channelId !== channelId && channelsQ.data) {
+    const summary = channelsQ.data.find((c: ChannelSummary) => c.id === channelId);
+    setMarker({
+      channelId,
+      since: summary?.lastReadAt ?? null,
+      show: (summary?.unreadCount ?? 0) > 0,
+    });
+  }
+
+  // Mark the channel read when opened/focused or when a new message arrives while visible.
+  const lastMessageKey = messagesQ.data?.at(-1)?.id ?? "empty";
+  const markedKeyRef = useRef<string | null>(null);
+  const markRead = useCallback(() => {
+    if (!channelQ.data || messagesQ.isPending || !messagesQ.data) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    const key = `${channelId}:${lastMessageKey}`;
+    if (markedKeyRef.current === key) return;
+    markedKeyRef.current = key;
+    void markChannelRead(qc, channelId).then((readAt) => {
+      if (!readAt) markedKeyRef.current = null;
+    });
+  }, [channelId, channelQ.data, lastMessageKey, messagesQ.data, messagesQ.isPending, qc]);
+
+  useEffect(() => {
+    markRead();
+  }, [markRead]);
+
+  useEffect(() => {
+    const onVisible = () => markRead();
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [markRead]);
 
   if (channelQ.isPending) return <ChannelLoading />;
   if (channelQ.isError) {
@@ -78,6 +129,8 @@ export function ChannelView({ channelId, user }: { channelId: string; user: Work
           viewerName={user.fullName}
           messages={messagesQ.data ?? []}
           isPending={messagesQ.isPending}
+          unreadSince={marker?.channelId === channelId ? marker.since : null}
+          showUnreadDivider={!!marker && marker.channelId === channelId && marker.show}
         />
       </section>
 
