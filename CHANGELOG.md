@@ -3,6 +3,27 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.5.0]
+
+### Added
+- Binary account identities: signup and admin account type are **Faculty** or **Student** (`profiles.role` = `faculty` | `advisee`). Signup uses an accessible radio-card group with helper copy; invite signups lock the base identity to the invite target.
+- Faculty capability system (`faculty_capabilities` table, `has_faculty_capability`): approved `adviser`, `co_adviser`, and `consultant` roles unlock tools independently, and the same faculty member can hold different roles in different groups.
+- Superadmin approval flow: `faculty_role_requests` table (pending/approved/rejected, notes, decision metadata, pending-duplicate guard) plus `submit_faculty_role_request` and `decide_faculty_role_request` RPCs with RLS and realtime publication.
+- Faculty dashboard **Role requests** card: approved capability indicators, request form for unheld roles with optional note, optimistic pending rows, status/decision history and realtime updates.
+- Superadmin `/admin/requests` page with nav item, pending/approved/rejected filters, requester details, optional decision note, optimistic approve/reject, rollback and realtime sync; `/admin/requests` added to proxy protection and shell route parsing.
+- Per-group single-role enforcement: triggers on `groups` and `group_consultants` prevent one profile appearing in any combination of adviser/co-adviser/consultant for the same group and require the matching approved capability for each assignment.
+- Migrations `11_faculty_role_enum.sql` and `12_faculty_identity_and_approvals.sql` with legacy staff migration to `faculty` + backfilled capabilities, binary `handle_new_user`, capability-gated public requests, invites, consultant code requests, booking host/directory/slot functions, dashboard stats and admin role changes; realtime publication for the new tables.
+- Demo seed script now creates faculty accounts with capabilities.
+
+### Changed
+- `WorkspaceUser`/`CurrentUser` carry `capabilities`; role-aware navigation, command palette, dashboard, requests (inbox + consultant sections with scoped query keys), schedule, invites, channel view and guide adapt to account identity + capabilities.
+- Admin directory now switches account type between Faculty and Student; `setUserRoleAction` validates the binary role and no longer calls `revalidatePath`.
+- Timetable scan/apply actions require an approved faculty capability; availability writes are capability-gated in RLS.
+- Invite links for staff roles require the redeeming faculty account to hold the matching approved capability.
+
+### Fixed
+- `redeem_invite` and consultant code requests now enforce capability and per-group single-role rules with clear errors; legacy `request_group_consultant` aligned.
+
 ## [0.4.0]
 
 ### Added

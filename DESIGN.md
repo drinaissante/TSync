@@ -2,41 +2,53 @@
 
 This document describes how TSync is built: the roles and what each can do, the data model, the theme system, the mobile navigation, and the free-tier rules.
 
-## Roles and permissions
+## Accounts, capabilities and permissions
 
-| Capability | Adviser | Co-adviser | Consultant | Advisee (leader) | Advisee (member) | Superadmin |
+Accounts have one of two base identities in `profiles.role`:
+
+- `faculty` — requests capability approvals (`adviser`, `co_adviser`, `consultant`) from the dashboard; superadmins approve or reject each request.
+- `advisee` (Student) — joins thesis groups through invite links as `leader` or `member`.
+
+Approved capabilities live in `faculty_capabilities` (superadmin-managed only via the approval RPC). Per-group assignment rules are enforced by database triggers: a faculty member may hold different capabilities across different groups, but inside any single group they can appear in only one of `groups.adviser_id`, `groups.co_adviser_id`, or `group_consultants.consultant_id`, and that assignment requires the matching approved capability.
+
+| Capability | Adviser | Co-adviser | Consultant | Student leader | Student member | Superadmin |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
-| Own dashboard metrics | ✓ | ✓ | | | | |
-| Accept or reject requests | ✓ | ✓ | | | | |
-| Create invite links | ✓ | ✓ | leader only | leader only (member links) | | |
-| Read group channel | group | group | accepted groups | own group | own group | all |
-| Post messages | ✓ | ✓ | accepted groups | ✓ | ✓ | |
-| Publish paper versions | ✓ | ✓ | | ✓ | ✓ | |
-| Submit paper for review | ✓ | ✓ | | ✓ | ✓ | |
-| Record paper view receipt | ✓ | ✓ | | | | |
-| Manage availability and timetable | ✓ | ✓ | ✓ | | | |
+| Own dashboard + role requests | ✓ (all faculty) | ✓ | ✓ | | | |
+| Accept/reject requests | ✓ | ✓ | | | | |
+| Create invite links | ✓ | ✓ | | leader only | member links | |
+| Read group channel | assigned group | assigned group | accepted groups | own group | own group | all |
+| Post messages | ✓ | ✓ | accepted | ✓ | ✓ | |
+| Publish paper versions | ✓ | ✓ | — | ✓ | ✓ | |
+| Submit paper for review | ✓ | ✓ | — | ✓ | ✓ | |
+| Record paper view receipt | ✓ | ✓ | — | — | — | |
+| Manage availability and timetable | ✓ | ✓ | ✓ | — | — | |
 | Book consultations | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | Cancel a consultation | host or requester | host or requester | host or requester | requester | requester | |
-| Change user roles | | | | | | ✓ |
+| Request/consult by group code | | | ✓ | | | |
+| Approve faculty role requests | | | | | | ✓ |
+| Change account type (`faculty`/`advisee`) | | | | | | ✓ |
 
 Notes:
-- "Group" means the adviser or co-adviser is assigned to that group.
-- Consultants are view-only on papers. They can read the channel and papers but can't publish or submit.
-- Consultants can only read groups that have accepted them.
-- Superadmin access is set in SQL only. A user cannot change their own role.
+- A capability is global eligibility; the group's assignment (adviser_id, co_adviser_id, accepted consultant) determines where it applies.
+- Consultants are view-only on papers and join only after accepting a group-code request; consultant requests still need a superadmin-approved `consultant` capability.
+- Superadmin access is set in SQL only. A user cannot change their own account type or grant themselves capabilities.
+- Invites targeting co-adviser/consultant are redeemable only when the faculty account already holds that capability; adviser requests require the `adviser` capability.
 
 ## Account and sign-in flow
 
-1. Sign-up collects name, email, password, and role. The `handle_new_user` trigger creates the profile.
+1. Sign-up collects name, email, password, CAPTCHA, and a binary **Faculty / Student** identity radio group (never a staff role). The `handle_new_user` trigger stores `faculty` or `advisee` only; any other metadata value maps to `advisee`.
 2. Supabase sends a confirmation email. Sign-in is blocked until the address is confirmed. The login screen explains this and offers a resend button.
 3. Login and sign-up forms require a CAPTCHA. The token is passed to Supabase Auth, which verifies it.
-4. Invite links (`/invite/[token]`) work for new and existing accounts. The `redeem_invite` function checks expiry, revocation, the max-uses limit, and role match, all in one transaction.
+4. A new faculty account starts with no approved capabilities; the dashboard shows the **Faculty roles** card to request Adviser, Co-adviser, or Consultant. Superadmins decide requests at `/admin/requests`. `submit_faculty_role_request` and `decide_faculty_role_request` enforce eligibility, duplicate-pending protection and atomic capability grants.
+5. Invite links (`/invite/[token]`) work for new and existing accounts. The `redeem_invite` function checks expiry, revocation, max-uses, base identity / capability match, and per-group role exclusivity in one transaction.
 
 ## Core data model
 
 | Table | Purpose |
 | --- | --- |
-| `profiles` | One row per auth user. Role, name, timezone, booking buffer, accepting-requests flag, superadmin flag |
+| `profiles` | One row per auth user. Binary `role` (`faculty` or `advisee`), name, timezone, booking buffer, accepting-requests flag, superadmin flag |
+| `faculty_capabilities` | Approved `adviser`, `co_adviser`, `consultant` roles per faculty profile (superadmin-managed via approval RPC; select own/superadmin RLS) |
+| `faculty_role_requests` | Faculty capability requests with pending/approved/rejected status, note, decision note/by/at; partial unique pending index; realtime-published |
 | `groups` | Thesis group, adviser, optional co-adviser, share code |
 | `group_members` | Leader or member for each group (one leader per group) |
 | `group_consultants` | Consultant links, pending or accepted |
@@ -134,6 +146,9 @@ The authenticated workspace behaves like a client-side SPA without leaving Next.
 - **Editable profile:** `/profile` renders a details card (display name, time zone, booking buffer). `updateProfileAction` (`src/app/(app)/profile/actions.ts`) validates with zod, uses `getUser()` in the Server Action, updates only own profile columns (never `role`/`is_superadmin`), preserves `timezone_auto` unless the time zone changed, selects the row back to catch silent RLS no-ops, and calls `auth.updateUser({ data: { full_name } })` when the name changed so the landing header metadata stays synced. The shell keeps a `fullName` state exposed through `WorkspaceContext.setDisplayName` so the header updates live.
 - **Command palette:** `Cmd+K` / `Ctrl+K` opens a dialog built from `navForRole()` plus channels read directly from the `["channels"]` query cache — no network requests. Supports ArrowUp/Down/Enter/Escape, backdrop close, focus trap and focus restore, 44px rows, and is styled with theme tokens.
 - **Printable defense summary:** `/groups/[id]` has **Export summary** calling `window.print()`. `DefenseDossier` renders a hidden-on-screen (`hidden print:block`) summary: readiness checklist, members/consultants, latest paper status and version history with change summaries. Print CSS resets theme tokens to a paper palette and hides shell chrome (sidebar, header, footer, mobile dock/sheet, interactive channel parts, buttons). Zero server calls.
+- **Faculty role requests:** `/dashboard` renders `RoleRequestsCard` for every faculty account: approved capabilities as dot + text, a request selector for unheld/unpending capabilities with optional note, optimistic pending rows, and request history with superadmin decision notes. Realtime hooks watch `faculty_role_requests` (filtered by `profile_id`) and `faculty_capabilities` to patch caches; capability nav changes appear on the next session load.
+- **Superadmin approvals:** `/admin/requests` is a thin `(app)` route marker parsed as `admin-requests` by the shell. `FacultyRequestsAdmin` filters Pending/Approved/Rejected, shows requester name/email/role/note/timestamps, and approves/rejects with an optional decision note through a zod-validated Server Action calling `decide_faculty_role_request`. Approval grants the capability atomically; all list updates use optimistic cache patches with rollback plus realtime patching.
+- **Admin directory:** `/admin` now switches account type (`faculty` / `advisee`) only; `admin_set_role` blocks changes that would strand group assignments or memberships, and clears capabilities/pending requests when demoting to student. Capabilities themselves are granted through the approval flow.
 
 ## Streaming and loading states
 

@@ -6,7 +6,7 @@ This document is written for an AI agent (or contributor) picking up TSync to un
 
 TSync is a thesis consultation and channel workspace for advisers, co-advisers, consultants, and students (advisees). Each thesis group gets a private channel with a pinned paper (version history + review receipts), messaging, invite links, weekly availability, AI timetable scanning, and consultation booking with notes. Advisers get a dashboard; superadmins manage roles.
 
-**Current state:** v0.4.0, feature-complete core plus quick wins (change summaries, unread/read states, reschedule + `.ics`, editable profile, command palette, printable defense summary), deployed on Vercel with Supabase Free, Gemini free tier, and hCaptcha. Agents commit locally only; the owner pushes.
+**Current state:** v0.5.0, feature-complete core plus faculty identity/capability approvals (binary Faculty/Student signup, faculty role requests, superadmin `/admin/requests`, per-group single-role enforcement), change summaries, unread states, reschedule + `.ics`, editable profile, command palette, printable defense summary. Deployed on Vercel with Supabase Free, Gemini free tier, and hCaptcha. Agents commit locally only; the owner pushes.
 
 **License:** PolyForm Noncommercial 1.0.0 (no commercial use without permission).
 
@@ -14,28 +14,27 @@ TSync is a thesis consultation and channel workspace for advisers, co-advisers, 
 
 ---
 
-## 2. Roles and permissions
+## 2. Accounts, capabilities and permissions
 
-Roles: `adviser`, `co_adviser`, `consultant`, `advisee` (sub-role `leader` | `member`). Separate boolean `is_superadmin` on the profile (set via SQL only; never self-service or editable from the app).
+`profiles.role` is binary: `faculty` or `advisee` (Student). Faculty eligibility for staff actions comes from `faculty_capabilities` (`adviser`, `co_adviser`, `consultant`), granted only by superadmin approval of a `faculty_role_requests` row. Per-group triggers require the matching capability and prevent one profile from holding more than one of adviser / co-adviser / consultant on the same group. The same faculty account may hold different roles across different groups.
 
-| Capability | Adviser | Co-adviser | Consultant | Advisee leader | Advisee member | Superadmin |
+| Capability | Adviser | Co-adviser | Consultant | Student leader | Student member | Superadmin |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
-| Own dashboard metrics | ✓ | ✓ | | | | |
+| Own dashboard + faculty role requests | ✓ (all faculty) | ✓ | ✓ | | | |
 | Accept/reject requests | ✓ | ✓ | | | | |
-| Create invite links | ✓ | ✓ | | ✓ (leader) | ✓ (member links) | |
-| Read group channel | group | group | accepted groups | own group | own group | all |
+| Create invite links | ✓ | ✓ | | leader only | member links | |
+| Read group channel | assigned group | assigned group | accepted groups | own group | own group | all |
 | Post messages | ✓ | ✓ | accepted | ✓ | ✓ | |
-| Publish paper versions | ✓ | ✓ | — | ✓ | ✓ | |
-| Submit paper for review | ✓ | ✓ | — | ✓ | ✓ | |
+| Publish / submit paper versions | ✓ | ✓ | — | ✓ | ✓ | |
 | Record paper view receipt | ✓ | ✓ | — | — | — | |
 | Manage availability/timetable | ✓ | ✓ | ✓ | — | — | |
-| Book consultations | ✓ | ✓ | ✓ | ✓ | ✓ | |
-| Cancel consultation | host or requester | host or requester | host or requester | requester | requester | |
-| Change user roles | | | | | | ✓ |
+| Book consultations / cancel | host/requester | host/requester | host/requester | requester | requester | |
+| Request/consult group by code | | | ✓ | | | |
+| Approve role requests / change account type | | | | | | ✓ |
 
-- "Group" means assigned via `groups.adviser_id` / `groups.co_adviser_id`.
-- Consultants are read-only on papers and join only after staff accept their request.
-- RLS in Postgres is the security boundary. The UI mirrors it and is never sufficient.
+- Capabilities are global eligibility; the group assignment determines where they apply.
+- Invite links targeting co_adviser/consultant require the redeeming faculty account to already hold that approved capability; adviser requests require the `adviser` capability.
+- Superadmin is SQL-promoted only; nobody can change their own account type or grant themselves capabilities.
 
 ---
 
@@ -119,7 +118,7 @@ Roles: `adviser`, `co_adviser`, `consultant`, `advisee` (sub-role `leader` | `me
 ### 3.11 Profile (`/profile`)
 - Identity card: initials avatar, name, role, leader/member badge, superadmin indicator; thesis groups with teammates and links into channels, plus supervised groups.
 - Editable details card: display name, time zone, booking buffer via `updateProfileAction` (zod + `getUser()` in a Server Action). Updates own profile columns only (never role/superadmin), preserves `timezone_auto` unless the zone changes, selects the row back to catch silent RLS no-ops, and calls `auth.updateUser({ data: { full_name } })` when the name changes so the landing header stays in sync; the shell `fullName` state updates live through `WorkspaceContext.setDisplayName`.
-- Also: Cmd/Ctrl+K command palette (role nav + cached channels, no requests), unread channel states + "New messages" divider, `.ics` downloads and in-place consultation rescheduling, and a print-only defense readiness summary with **Export summary** on channel pages.
+- Also: Cmd/Ctrl+K command palette (role nav + cached channels, no requests), unread channel states + "New messages" divider, `.ics` downloads and in-place consultation rescheduling, and a print-only defense readiness summary with **Export summary** on channel pages. Dashboard includes the **Faculty roles** request card; `/admin/requests` is the superadmin approval queue (nav item appended after Admin for superadmins).
 
 ### 3.12 Changelog (`/changelog`) & thesis guide (`/guide`)
 - `/changelog` displays the project changelog (served from `CHANGELOG.md` via `/api/changelog`). `/guide` is static guidance content rendered in the shell.
@@ -199,10 +198,12 @@ Roles: `adviser`, `co_adviser`, `consultant`, `advisee` (sub-role `leader` | `me
 
 ## 6. Database
 
-**Run order (`supabase/`):** `01_core.sql` → `02_requests_dashboard.sql` → `03_superadmin.sql` → `04_storage_and_grants.sql` → `05_paper_collaboration.sql` → `06_booking.sql` → `07_performance.sql` → `08_realtime.sql` → `09_timezone_auto.sql` → `10_quick_wins.sql` (change summaries, channel read states/unread RPC, self-excluding reschedule RPC, dashboard `changeSummary`, realtime publication).
+**Run order (`supabase/`):** `01_core.sql` → `02_requests_dashboard.sql` → `03_superadmin.sql` → `04_storage_and_grants.sql` → `05_paper_collaboration.sql` → `06_booking.sql` → `07_performance.sql` → `08_realtime.sql` → `09_timezone_auto.sql` → `10_quick_wins.sql` → `11_faculty_role_enum.sql` (enum value only) → `12_faculty_identity_and_approvals.sql` (capabilities, requests, backfill, triggers, capability-gated functions/policies, realtime). The enum is split into its own migration because PostgreSQL cannot use a newly added enum value in the same transaction.
 
 **Tables (all RLS-enabled)**
-- `profiles`: one row per auth user; full_name, email, role, timezone, timezone_auto, booking_buffer_min, accepting_requests, is_superadmin. Created by the `handle_new_user` trigger from signup metadata.
+- `profiles`: one row per auth user; full_name, email, binary role (`faculty` | `advisee`), timezone, timezone_auto, booking_buffer_min, accepting_requests, is_superadmin. Created by `handle_new_user` (accepts only faculty/advisee metadata).
+- `faculty_capabilities`: (profile_id, capability) PK; capability in adviser/co_adviser/consultant; RLS select own/superadmin, select grant to authenticated; writes only via approval RPC.
+- `faculty_role_requests`: id, profile_id, requested_role, status pending/approved/rejected, note, decision_note, decided_by, decided_at, created_at; partial unique pending index; indexes on profile/status/decided_by; RLS select own/superadmin; realtime-published.
 - `groups`: thesis group name, adviser_id, co_adviser_id (nullable), share_slug (consultant join code), created_at.
 - `group_members`: group_id, profile_id, member_role (`leader` | `member`); one leader per group.
 - `group_consultants`: group_id, consultant_id, status (`pending` | `accepted`), requested_by.
@@ -221,7 +222,7 @@ Roles: `adviser`, `co_adviser`, `consultant`, `advisee` (sub-role `leader` | `me
 
 **Storage buckets (private):** `papers` under `{group_id}/...`, `timetables` under `{user_id}/...`. Policies and grants are in `04_storage_and_grants.sql` and `05_paper_collaboration.sql`.
 
-**Helper functions used by RLS:** `current_app_role`, `is_group_staff`, `is_group_member`, `is_group_leader`, `is_accepted_consultant`, `can_access_group` (optimized in `07`), `can_view_profile` (`07`), `is_superadmin`, `is_faculty`, `is_consult_participant`.
+**Helper functions used by RLS:** `current_app_role`, `is_group_staff`, `is_group_member`, `is_group_leader`, `is_accepted_consultant`, `can_access_group` (optimized in `07`), `can_view_profile` (`07`), `is_superadmin`, `is_faculty` (capability-aware), `has_faculty_capability`, `is_consult_participant`.
 
 **Migration rules**
 1. Add a new numbered file (e.g. `10_feature.sql`); never edit shipped SQL to change behavior.
@@ -269,7 +270,7 @@ Built in `src/proxy.ts` `buildCsp(nonce, isDev)` on every response:
 
 Scripts: `npm run dev`, `npm run build`, `npm start`, `npm run lint`, `npm run seed`.
 
-Seed (`scripts/seed.mjs`, loads `.env.local`) creates demo accounts with password `Demo-pass-2026`: `adviser@demo.tsync.test`, `co-adviser@demo.tsync.test`, `consultant@demo.tsync.test`, `leader@demo.tsync.test`, `member@demo.tsync.test`. Superadmin is promoted only via SQL:
+Seed (`scripts/seed.mjs`, loads `.env.local`) creates demo accounts with password `Demo-pass-2026`: faculty with capabilities `adviser@demo.tsync.test` (adviser), `co-adviser@demo.tsync.test` (co_adviser), `consultant@demo.tsync.test` (consultant); students `leader@demo.tsync.test`, `member@demo.tsync.test`. Superadmin is promoted only via SQL:
 
 ```sql
 update profiles set is_superadmin = true where email = 'you@example.com';
@@ -320,7 +321,7 @@ Docs that must stay in sync: `DESIGN.md` (architecture/design decisions), `AGENT
 ## 10. Conventions for any AI agent working here
 
 - **Never push** unless the user explicitly asks to push in that same message. Commit locally only (no tags unless asked). Conventional Commits (`feat(scope):`, `fix(scope):`, `refactor:`, `docs:`, `style:`, `chore:`), one logical change per commit.
-- **Release versioning:** bump `version` in `package.json` and add the matching top `CHANGELOG.md` entry for every release (current `0.4.0`). Update `DESIGN.md` when architecture or design behavior changes.
+- **Release versioning:** bump `version` in `package.json` and add the matching top `CHANGELOG.md` entry for every release (current `0.5.0`). Update `DESIGN.md` when architecture or design behavior changes.
 - **Verification:** `npx tsc --noEmit`, `npx eslint src scripts`, and `npx next build` must all pass. For auth or database changes, also test with a real signed-in browser session; the type checker cannot see RLS or grant problems.
 - **Free-tier discipline:** fetch with TanStack Query and `staleTime`; select only needed columns; no polling (realtime through `useRealtimeSubscriptions` with filters, one channel per feature, unsubscribe on unmount); Gemini only from explicit user clicks with saved results, model list tried once each in order; no `useEffect` fetch loops.
 - Dynamic pages that read cookies call `await connection()` first.
@@ -377,4 +378,4 @@ General implementation steps:
 
 ---
 
-*Last updated for v0.4.0. Verify details against the source before relying on exact column names or limits — migrations are the source of truth.*
+*Last updated for v0.5.0. Verify details against the source before relying on exact column names or limits — migrations are the source of truth.*
