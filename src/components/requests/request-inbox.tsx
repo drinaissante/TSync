@@ -107,20 +107,20 @@ const RequestCard = memo(function RequestCard({ request: r, isFaculty, profileId
             onChange={(e) => setNote(e.target.value)}
             maxLength={500}
             placeholder="Optional note for the requester"
-            className="h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="h-11 sm:h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => decide(true)}
               disabled={pending}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-60"
+              className="inline-flex h-11 sm:h-10 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-60"
             >
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Accept
             </button>
             <button
               onClick={() => decide(false)}
               disabled={pending}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 transition-colors disabled:opacity-60"
+              className="inline-flex h-11 sm:h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 transition-colors disabled:opacity-60"
             >
               <X className="size-4" /> Reject
             </button>
@@ -182,7 +182,7 @@ function ConsultantCodeForm({ profileId }: { profileId: string }) {
           setSent(false);
         }}
         placeholder="Group code"
-        className="h-10 rounded-lg border border-border bg-surface px-3 font-mono text-sm outline-none focus:ring-2 focus:ring-ring"
+        className="h-11 sm:h-10 rounded-lg border border-border bg-surface px-3 font-mono text-sm outline-none focus:ring-2 focus:ring-ring"
         required
       />
       <textarea
@@ -195,7 +195,7 @@ function ConsultantCodeForm({ profileId }: { profileId: string }) {
       />
       <button
         disabled={pending || !code.trim()}
-        className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-accent-fg disabled:opacity-50"
+        className="inline-flex h-11 sm:h-10 items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-accent-fg disabled:opacity-50"
       >
         {pending && <Loader2 className="size-4 animate-spin" />} {sent ? "Sent" : "Send request"}
       </button>

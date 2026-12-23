@@ -15,8 +15,8 @@ export default function RequestPage() {
           <span className="font-serif text-2xl font-medium tracking-tight">TSync</span>
           <span className="text-xs text-muted">Thesis workspace</span>
         </Link>
-        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8">
-          <h1 className="text-2xl font-medium tracking-tight">Request a faculty adviser</h1>
+        <div className="rounded-2xl border border-border bg-surface p-5 sm:p-8">
+          <h1 className="text-xl sm:text-2xl font-medium tracking-tight">Request a faculty adviser</h1>
           <p className="mt-1 text-sm text-muted">
             Pick an adviser who is accepting requests, then describe your thesis group. Once they accept, your group channel
             is created and your leader receives an invite.

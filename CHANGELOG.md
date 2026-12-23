@@ -3,6 +3,15 @@
 All notable changes to TSync are listed here. The newest version is at the top.
 The top version must match `version` in `package.json`, since the app footer reads it from there.
 
+## [0.3.1]
+
+### Changed
+- Mobile-first pass across all pages: form controls render at 16px on phones (no iOS focus zoom), primary and secondary touch targets are 44px on mobile (`h-11 sm:h-*`, icon buttons `size-11`), and action gaps are at least 8px.
+- Shell: header truncates the name and keeps the sign-out button 44px on mobile; the More sheet locks background scroll, moves focus to Close, traps Tab, returns focus to More, and uses 44px rows and theme buttons.
+- hCaptcha renders in compact size below 420px so auth and public request cards fit 320–360px screens.
+- Channel pinned paper is no longer sticky on mobile (sticky from `lg`); headings scale down on phones; bookings shows "Your consultations" before the booking form on mobile; admin role controls stack full-width on phones; long group names wrap.
+- Raised buttons, links (back, resend, open/notes, invite panel controls, scanner controls, availability remove, hosted cancel) now meet mobile touch height.
+
 ## [0.3.0]
 
 ### Changed

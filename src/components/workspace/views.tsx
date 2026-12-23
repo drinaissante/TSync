@@ -27,7 +27,7 @@ export function ChannelsView() {
   return (
     <div className="grid gap-6">
       <header>
-        <h1 className="text-3xl font-medium">Channels</h1>
+        <h1 className="text-2xl sm:text-3xl font-medium">Channels</h1>
         <p className="mt-1 text-sm text-muted">Thesis groups you can access.</p>
       </header>
       <GroupsLive />
@@ -51,7 +51,7 @@ export function RequestsScreen({ user }: { user: WorkspaceUser }) {
   return (
     <div className="grid gap-6">
       <header>
-        <h1 className="text-3xl font-medium">Requests</h1>
+        <h1 className="text-2xl sm:text-3xl font-medium">Requests</h1>
         <p className="mt-1 text-sm text-muted">
           {isFaculty ? "Requests sent to you by students and consultants." : "Requests you have sent to advisers."}
         </p>
@@ -68,7 +68,7 @@ export function InvitesScreen({ user }: { user: WorkspaceUser }) {
   return (
     <div className="grid gap-6">
       <header>
-        <h1 className="text-3xl font-medium">Invite links</h1>
+        <h1 className="text-2xl sm:text-3xl font-medium">Invite links</h1>
         <p className="mt-1 text-sm text-muted">
           Links you created for your groups. Each expires after 7 days or when it reaches its use limit.
         </p>
@@ -81,17 +81,17 @@ export function InvitesScreen({ user }: { user: WorkspaceUser }) {
 export function BookingsScreen({ user }: { user: WorkspaceUser }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-      <section className="grid gap-4 min-w-0">
+      <aside className="order-1 min-w-0 lg:order-2">
+        <h2 className="mb-3 text-sm font-medium">Your consultations</h2>
+        <MyConsultations profileId={user.id} />
+      </aside>
+      <section className="order-2 grid gap-4 min-w-0 lg:order-1">
         <header>
-          <h1 className="text-3xl font-medium">Book a consultation</h1>
+          <h1 className="text-2xl sm:text-3xl font-medium">Book a consultation</h1>
           <p className="mt-1 text-sm text-muted">Times are shown in your time zone. Hosts from your team appear first.</p>
         </header>
         <BookingsLoader profileId={user.id} />
       </section>
-      <aside className="min-w-0">
-        <h2 className="mb-3 text-sm font-medium">Your consultations</h2>
-        <MyConsultations profileId={user.id} />
-      </aside>
     </div>
   );
 }
@@ -140,7 +140,7 @@ function ScheduleContent({ user }: { user: WorkspaceUser }) {
   return (
     <div className="grid gap-6">
       <header>
-        <h1 className="text-3xl font-medium">Schedule</h1>
+        <h1 className="text-2xl sm:text-3xl font-medium">Schedule</h1>
         <p className="mt-1 text-sm text-muted">Set the weekly times students can book. Busy blocks take time out of them.</p>
       </header>
       {q.isPending ? (
@@ -217,7 +217,7 @@ export function ProfileScreen({ user }: { user: WorkspaceUser }) {
               <section key={g.id} className="grid gap-4 rounded-xl border border-border bg-surface p-5">
                 <div>
                   <p className="text-sm text-muted">Thesis group</p>
-                  <h2 className="mt-1 text-2xl font-medium">{g.name}</h2>
+                  <h2 className="mt-1 text-xl sm:text-2xl font-medium break-words">{g.name}</h2>
                   <p className="mt-1 text-sm text-muted">{g.thesisTitle || "Thesis title not set yet"}</p>
                 </div>
                 <h3 className="text-sm font-medium text-muted">Members</h3>
@@ -258,7 +258,7 @@ function ProfileOpenChannel({ groupId, label, sub }: { groupId: string; label?: 
       <button
         type="button"
         onClick={() => navigate(`/groups/${groupId}`)}
-        className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2 transition-colors"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2 transition-colors"
       >
         <span className="truncate">{label}</span>
         <span className="truncate text-xs text-muted">{sub}</span>
@@ -269,7 +269,7 @@ function ProfileOpenChannel({ groupId, label, sub }: { groupId: string; label?: 
     <button
       type="button"
       onClick={() => navigate(`/groups/${groupId}`)}
-      className="inline-flex h-10 w-fit items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg"
+      className="inline-flex h-11 sm:h-10 w-fit items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg"
     >
       Open channel
     </button>
@@ -280,7 +280,7 @@ export function AdminScreen({ user }: { user: WorkspaceUser }) {
   return (
     <div className="grid gap-6">
       <header>
-        <h1 className="text-3xl font-medium">Admin</h1>
+        <h1 className="text-2xl sm:text-3xl font-medium">Admin</h1>
         <p className="mt-1 text-sm text-muted">
           Change a role here. A user must be removed from their groups before their role can change.
         </p>
@@ -337,7 +337,7 @@ export function GuideScreen({ user }: { user: WorkspaceUser }) {
     <div className="mx-auto grid w-full max-w-3xl gap-6">
       <header>
         <p className="text-sm text-muted">Thesis guide</p>
-        <h1 className="mt-1 text-3xl font-medium">{guide.title}</h1>
+        <h1 className="mt-1 text-2xl sm:text-3xl font-medium">{guide.title}</h1>
         <p className="mt-1 text-sm text-muted">Showing the guide for {ROLE_LABEL[user.role]} accounts.</p>
       </header>
       <ol className="grid gap-2">
@@ -382,7 +382,7 @@ export function ChangelogScreen() {
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-6">
       <header>
-        <h1 className="text-3xl font-medium">Changelog</h1>
+        <h1 className="text-2xl sm:text-3xl font-medium">Changelog</h1>
         <p className="mt-1 text-sm text-muted">
           Current version <span className="font-mono">v{APP_VERSION}</span>
         </p>

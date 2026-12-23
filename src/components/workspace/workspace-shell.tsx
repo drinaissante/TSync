@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { LuEllipsisVertical as MoreVertical, LuLogOut as LogOut, LuX as X } from "react-icons/lu";
@@ -101,21 +101,21 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
           </aside>
 
           <div className="flex-1 min-w-0 flex flex-col">
-            <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-surface/90 backdrop-blur px-4 h-14">
-              <div className="md:hidden">
-                <button type="button" onClick={() => navigate("/dashboard")} className="font-serif text-xl font-medium tracking-tight">
+            <header className="sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-3 border-b border-border bg-surface/90 backdrop-blur px-4 h-14">
+              <div className="md:hidden min-w-0">
+                <button type="button" onClick={() => navigate("/dashboard")} className="inline-flex h-11 items-center font-serif text-xl font-medium tracking-tight">
                   TSync
                 </button>
               </div>
               <div className="hidden md:block text-xs text-muted">Signed in as</div>
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <div className="min-w-0 text-right">
-                  <p className="text-sm font-medium truncate max-w-40">{user.fullName}</p>
-                  <p className="text-xs text-muted">{ROLE_LABEL[user.role]}</p>
+                  <p className="text-sm font-medium truncate max-w-32 sm:max-w-40">{user.fullName}</p>
+                  <p className="text-xs text-muted truncate">{ROLE_LABEL[user.role]}</p>
                 </div>
                 <form action={signOutAction}>
                   <button
-                    className="grid place-items-center size-9 rounded-lg border border-border hover:bg-surface-2 transition-colors"
+                    className="grid place-items-center size-11 md:size-9 rounded-lg border border-border hover:bg-surface-2 transition-colors"
                     aria-label="Sign out"
                     title="Sign out"
                   >
@@ -130,7 +130,7 @@ export function WorkspaceShell({ user }: { user: WorkspaceUser }) {
             </main>
 
             <footer className="border-t border-border bg-surface mt-auto">
-              <div className="mx-auto max-w-6xl px-4 py-3 pb-24 md:pb-3 flex flex-col gap-1 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between">
+              <div className="mx-auto max-w-6xl px-4 py-3 pb-24 md:pb-3 flex flex-col gap-1 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
                 <p>
                   © <span suppressHydrationWarning>{new Date().getFullYear()}</span> TSync · <span className="font-mono">v{APP_VERSION}</span> ·{" "}
                   <button type="button" onClick={() => navigate("/changelog")} className="underline underline-offset-2 hover:text-fg">
@@ -263,6 +263,9 @@ function MobileDock({
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [shownPath, setShownPath] = useState(path);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const items = useMemo(() => navForRole(user.role, user.isSuperadmin), [user.role, user.isSuperadmin]);
   const primary = items.slice(0, PRIMARY_SLOTS);
   const overflow = items.slice(PRIMARY_SLOTS);
@@ -275,9 +278,35 @@ function MobileDock({
 
   useEffect(() => {
     if (!moreOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMoreOpen(false);
+    const previousOverflow = document.body.style.overflow;
+    const trigger = moreButtonRef.current;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMoreOpen(false);
+        return;
+      }
+      if (e.key !== "Tab" || !sheetRef.current) return;
+      const focusable = sheetRef.current.querySelectorAll<HTMLElement>("button:not([disabled]), [href], select, input");
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+      trigger?.focus();
+    };
   }, [moreOpen]);
 
   return (
@@ -306,6 +335,7 @@ function MobileDock({
           })}
           <li>
             <button
+              ref={moreButtonRef}
               type="button"
               onClick={() => setMoreOpen(true)}
               aria-haspopup="dialog"
@@ -322,14 +352,17 @@ function MobileDock({
       {moreOpen && (
         <div className="md:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="More">
           <button className="absolute inset-0 bg-black/40" aria-label="Close" onClick={() => setMoreOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-xl">
+          <div
+            ref={sheetRef}
+            className="absolute inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-xl"
+          >
             <div className="flex items-center justify-between mb-2">
               <h2 className="font-serif text-lg">More</h2>
-              <button className="size-9 grid place-items-center rounded-lg hover:bg-surface-2" onClick={() => setMoreOpen(false)} aria-label="Close menu">
-                <X className="size-4" />
+              <button ref={closeButtonRef} className="size-11 grid place-items-center rounded-lg hover:bg-surface-2" onClick={() => setMoreOpen(false)} aria-label="Close menu">
+                <X className="size-5" />
               </button>
             </div>
-            <ul className="grid gap-0.5">
+            <ul className="grid gap-1.5">
               {overflow.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -337,7 +370,7 @@ function MobileDock({
                     <button
                       type="button"
                       onClick={() => onNavigate(item.href)}
-                      className="flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm hover:bg-surface-2"
+                      className="flex h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm hover:bg-surface-2"
                     >
                       <Icon className="size-5 text-muted" />
                       {item.label}
@@ -349,13 +382,13 @@ function MobileDock({
             {(channels ?? []).length > 0 && (
               <div className="mt-3 border-t border-border pt-3">
                 <p className="px-2.5 text-xs font-medium text-muted">Channels</p>
-                <ul className="mt-1 grid gap-0.5">
+                <ul className="mt-1 grid gap-1.5">
                   {(channels ?? []).map((c) => (
                     <li key={c.id}>
                       <button
                         type="button"
                         onClick={() => onNavigate(`/groups/${c.id}`)}
-                        className="flex h-10 w-full items-center rounded-lg px-2.5 text-left text-sm hover:bg-surface-2"
+                        className="flex h-11 w-full items-center rounded-lg px-2.5 text-left text-sm hover:bg-surface-2"
                       >
                         <span className="truncate">{c.name}</span>
                       </button>
@@ -379,14 +412,14 @@ export function ThemePicker() {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs font-medium text-muted">Theme</p>
-      <div role="radiogroup" aria-label="Theme" className="grid grid-cols-4 gap-0.5 rounded-lg bg-surface-2 p-0.5">
+      <div role="radiogroup" aria-label="Theme" className="grid grid-cols-4 gap-1 rounded-lg bg-surface-2 p-0.5 sm:gap-0.5">
         {THEMES.map((t) => (
           <button
             key={t.id}
             role="radio"
             aria-checked={theme === t.id}
             onClick={() => setTheme(t.id)}
-            className={`rounded-md px-1 py-1.5 text-xs transition-colors ${
+            className={`min-h-11 rounded-md px-1 text-xs transition-colors md:min-h-8 ${
               theme === t.id ? "bg-surface font-medium text-fg" : "text-muted hover:text-fg"
             }`}
           >

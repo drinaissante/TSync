@@ -8,7 +8,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           <span className="font-serif text-2xl font-medium tracking-tight">TSync</span>
           <span className="text-xs text-muted">Thesis workspace</span>
         </Link>
-        <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8">
+        <div className="rounded-2xl border border-border bg-surface p-5 sm:p-8">
           <h1 className="text-2xl font-medium tracking-tight">{title}</h1>
           <p className="mt-1 text-sm text-muted">{subtitle}</p>
           <div className="mt-6">{children}</div>

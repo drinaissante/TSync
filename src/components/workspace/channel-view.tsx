@@ -52,7 +52,7 @@ export function ChannelView({ channelId, user }: { channelId: string; user: Work
       <section className="min-w-0 grid gap-4">
         <header>
           <p className="text-sm text-muted">Thesis group</p>
-          <h1 className="mt-1 text-2xl font-medium tracking-tight truncate">{group.name}</h1>
+          <h1 className="mt-1 text-xl sm:text-2xl font-medium tracking-tight break-words">{group.name}</h1>
           <p className="mt-1 text-sm text-muted line-clamp-2">{group.thesis_title || "Thesis title not set yet"}</p>
         </header>
 

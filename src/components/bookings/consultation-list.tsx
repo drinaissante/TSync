@@ -129,11 +129,11 @@ const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; view
             ? "Online · auto-generated code"
             : "Online · your meeting link"}
       </p>
-      <div className="flex flex-wrap gap-2 text-sm">
+      <div className="flex flex-wrap gap-2.5 text-sm">
         <button
           type="button"
           onClick={() => navigate(`/bookings/${item.id}`)}
-          className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-2 transition-colors"
+          className="inline-flex h-11 sm:h-9 items-center rounded-lg border border-border px-3 text-xs font-medium hover:bg-surface-2 transition-colors"
         >
           Open · notes
         </button>
@@ -141,7 +141,7 @@ const Row = memo(function Row({ item, viewerId }: { item: ConsultationItem; view
           <button
             onClick={cancel}
             disabled={pending}
-            className="inline-flex items-center gap-1 rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger disabled:opacity-60"
+            className="inline-flex h-11 sm:h-9 items-center gap-1 rounded-lg border border-danger/40 px-3 text-xs font-medium text-danger disabled:opacity-60"
           >
             {pending && <Loader2 className="size-3 animate-spin" />} Cancel
           </button>

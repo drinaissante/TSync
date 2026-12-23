@@ -121,3 +121,12 @@
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
 }
+
+/* Mobile-first form controls: 16px prevents iOS Safari from zooming the viewport on focus. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

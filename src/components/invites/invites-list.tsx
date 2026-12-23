@@ -103,7 +103,7 @@ const InviteCard = memo(function InviteCard({ invite: i, profileId }: { invite: 
           <button
             onClick={revoke}
             disabled={pending}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-danger/40 px-3 text-xs font-medium text-danger hover:bg-surface-2 transition-colors disabled:opacity-60"
+            className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-lg border border-danger/40 px-3 text-xs font-medium text-danger hover:bg-surface-2 transition-colors disabled:opacity-60"
           >
             {pending && <Loader2 className="size-3 animate-spin" />} Revoke
           </button>

@@ -61,7 +61,7 @@ export function DashboardView({ profileId }: { profileId: string }) {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-muted">Adviser dashboard</p>
-          <h1 className="mt-1 text-3xl font-medium">This week</h1>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-medium">This week</h1>
         </div>
         <AcceptingToggle profileId={profileId} />
       </header>
@@ -128,9 +128,9 @@ const MetricCard = memo(function MetricCard({
   tone?: "default" | "warning";
 }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-5">
+    <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
       <p className="text-sm text-muted">{label}</p>
-      <p className={`mt-3 font-serif text-4xl leading-none tabular-nums ${tone === "warning" ? "text-warning" : ""}`}>{value}</p>
+      <p className={`mt-3 font-serif text-3xl sm:text-4xl leading-none tabular-nums ${tone === "warning" ? "text-warning" : ""}`}>{value}</p>
       {hint && <p className="mt-3 text-xs text-muted">{hint}</p>}
     </div>
   );
@@ -160,7 +160,7 @@ const QueueRow = memo(function QueueRow({ item }: { item: QueueItem }) {
       <button
         type="button"
         onClick={() => navigate(`/groups/${item.groupId}`)}
-        className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2 transition-colors"
+        className="inline-flex h-11 sm:h-9 shrink-0 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2 transition-colors"
       >
         Open channel
       </button>

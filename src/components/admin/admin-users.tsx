@@ -44,7 +44,7 @@ export function AdminDirectory({ currentUserId, isSuperadmin }: { currentUserId:
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search name or email"
-          className="h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+          className="h-11 sm:h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring"
         />
       </label>
 
@@ -125,14 +125,14 @@ const UserRow = memo(function UserRow({ user, isSelf, search }: { user: AdminUse
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <label className="sr-only" htmlFor={`role-${user.id}`}>Role for {user.name}</label>
         <select
           id={`role-${user.id}`}
           value={role}
           disabled={isSelf || pending}
           onChange={(e) => setRole(e.target.value as Role)}
-          className="h-10 rounded-lg border border-border bg-surface px-2 text-sm disabled:opacity-60"
+          className="h-11 sm:h-10 w-full sm:w-auto rounded-lg border border-border bg-surface px-2 text-sm disabled:opacity-60"
         >
           {ROLES.map((r) => (
             <option key={r} value={r}>
@@ -143,7 +143,7 @@ const UserRow = memo(function UserRow({ user, isSelf, search }: { user: AdminUse
         <button
           onClick={() => mutation.mutate(role)}
           disabled={!dirty || pending || isSelf}
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-40"
+          className="inline-flex h-11 sm:h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-40"
         >
           {pending && <Loader2 className="size-4 animate-spin" />} Save
         </button>

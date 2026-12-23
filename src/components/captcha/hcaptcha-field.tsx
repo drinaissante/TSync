@@ -4,7 +4,16 @@ import { useEffect, useRef } from "react";
 import Script from "next/script";
 
 type HCaptchaApi = {
-  render: (el: HTMLElement, opts: { sitekey: string; callback?: (token: string) => void; "expired-callback"?: () => void; "error-callback"?: () => void }) => string;
+  render: (
+    el: HTMLElement,
+    opts: {
+      sitekey: string;
+      size?: "normal" | "compact" | "invisible";
+      callback?: (token: string) => void;
+      "expired-callback"?: () => void;
+      "error-callback"?: () => void;
+    },
+  ) => string;
   reset: (widgetId?: string) => void;
 };
 
@@ -44,8 +53,11 @@ export function HcaptchaField({ resetSignal, onToken }: { resetSignal?: unknown;
     const attempt = () => {
       const hc = api();
       if (!ref.current || !hc || widgetId.current) return;
+      // Compact widget fits inside 320–360px cards; the default 303px widget overflows narrow phones.
+      const compact = typeof window !== "undefined" && window.matchMedia("(max-width: 419px)").matches;
       widgetId.current = hc.render(ref.current, {
         sitekey: SITE_KEY,
+        size: compact ? "compact" : "normal",
         callback: (token) => onTokenRef.current?.(token),
         "expired-callback": () => onTokenRef.current?.(""),
         "error-callback": () => onTokenRef.current?.(""),

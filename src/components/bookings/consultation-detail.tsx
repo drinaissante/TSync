@@ -71,13 +71,13 @@ export function ConsultationDetail({ item, viewerId, viewerName, isInternalPage 
         <button
           type="button"
           onClick={() => navigate("/bookings")}
-          className="inline-flex w-fit items-center gap-1 text-sm text-muted hover:text-fg transition-colors"
+          className="inline-flex h-11 sm:h-10 w-fit items-center gap-1 text-sm text-muted hover:text-fg transition-colors"
         >
           <ArrowLeft className="size-4" /> All consultations
         </button>
         <div>
           <p className="text-sm text-muted">{item.groupName}</p>
-          <h1 className={`mt-1 text-2xl font-medium tracking-tight ${cancelled ? "line-through opacity-70" : ""}`}>
+          <h1 className={`mt-1 text-xl sm:text-2xl font-medium tracking-tight break-words ${cancelled ? "line-through opacity-70" : ""}`}>
             Consultation with {item.hostName}
           </h1>
           {cancelled && <p className="mt-1 text-sm text-danger">This consultation was cancelled.</p>}
@@ -130,7 +130,7 @@ export function ConsultationDetail({ item, viewerId, viewerName, isInternalPage 
           <button
             onClick={cancel}
             disabled={cancelMutation.isPending}
-            className="mt-2 inline-flex h-10 w-fit items-center gap-2 rounded-lg border border-danger/40 px-4 text-sm font-medium text-danger disabled:opacity-60"
+            className="mt-2 inline-flex h-11 sm:h-10 w-fit items-center gap-2 rounded-lg border border-danger/40 px-4 text-sm font-medium text-danger disabled:opacity-60"
           >
             {cancelMutation.isPending && <Loader2 className="size-4 animate-spin" />} Cancel consultation
           </button>
@@ -263,13 +263,13 @@ const NoteComposer = memo(function NoteComposer({
           }
         }}
         placeholder="Add a note…"
-        className="max-h-32 min-h-10 flex-1 resize-none rounded-lg border border-border bg-bg p-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+        className="max-h-32 min-h-11 sm:min-h-10 flex-1 resize-none rounded-lg border border-border bg-bg p-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
       />
       <button
         type="submit"
         disabled={mutation.isPending || !text.trim()}
         aria-label="Save note"
-        className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg disabled:opacity-50"
+        className="grid size-11 sm:size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg disabled:opacity-50"
       >
         {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
       </button>

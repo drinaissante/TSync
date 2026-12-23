@@ -86,7 +86,7 @@ function ResendForm({ email }: { email: string }) {
     <form action={action} className="mt-2 grid gap-2">
       <input type="hidden" name="email" value={email} />
       {state.status === "error" && <p className="text-xs text-danger">{state.message}</p>}
-      <button disabled={pending} className="w-fit text-accent underline underline-offset-2 text-sm disabled:opacity-60">
+      <button disabled={pending} className="inline-flex min-h-11 w-fit items-center text-accent underline underline-offset-2 text-sm disabled:opacity-60 sm:min-h-0">
         {pending ? "Sending…" : "Resend confirmation email"}
       </button>
     </form>

@@ -122,7 +122,7 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
   const canSubmit = !!latest && viewerCanPublish && !latest.submittedAt;
 
   return (
-    <section aria-label="Pinned paper" className="sticky top-14 z-20 rounded-xl border border-border bg-surface">
+    <section aria-label="Pinned paper" className="rounded-xl border border-border bg-surface lg:sticky lg:top-14 lg:z-20">
       <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
         <div className="min-w-0 border-l-2 border-accent pl-4">
           <p className="text-xs text-muted">
@@ -157,14 +157,14 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
             <button
               onClick={openLatest}
               disabled={opening}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-60"
+              className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-60"
             >
               {opening ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
               Open paper
             </button>
           )}
           {versions.length > 1 && (
-            <button onClick={() => setShowHistory((v) => !v)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 transition-colors">
+            <button onClick={() => setShowHistory((v) => !v)} className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 transition-colors">
               <History className="size-4" /> History
             </button>
           )}
@@ -172,13 +172,13 @@ export const PinnedPaper = memo(function PinnedPaper(props: Props) {
             <button
               onClick={() => submitMutation.mutate()}
               disabled={submitMutation.isPending}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent px-3 text-sm font-medium text-accent hover:bg-surface-2 transition-colors disabled:opacity-60"
+              className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-lg border border-accent px-3 text-sm font-medium text-accent hover:bg-surface-2 transition-colors disabled:opacity-60"
             >
               {submitMutation.isPending && <Loader2 className="size-4 animate-spin" />} Submit for review
             </button>
           )}
           {viewerCanPublish && paperId && (
-            <button onClick={() => setComposerOpen((v) => !v)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 transition-colors">
+            <button onClick={() => setComposerOpen((v) => !v)} className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 transition-colors">
               <Upload className="size-4" /> New version
             </button>
           )}
@@ -361,7 +361,7 @@ function VersionComposer({
             role="radio"
             aria-checked={mode === m}
             onClick={() => setMode(m)}
-            className={`rounded-md py-1.5 ${mode === m ? "bg-accent text-accent-fg" : ""}`}
+            className={`min-h-11 sm:min-h-0 rounded-md py-2.5 sm:py-1.5 ${mode === m ? "bg-accent text-accent-fg" : ""}`}
           >
             {m === "file" ? "Upload file" : "Paste link"}
           </button>
@@ -380,7 +380,7 @@ function VersionComposer({
           value={link}
           onChange={(e) => setLink(e.target.value)}
           placeholder="https://docs.google.com/…"
-          className="h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+          className="h-11 sm:h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
         />
       )}
       <textarea
@@ -392,7 +392,7 @@ function VersionComposer({
         className="rounded-lg border border-border bg-surface p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
       />
       <div className="flex justify-end">
-        <button disabled={busy} className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-60">
+        <button disabled={busy} className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-60">
           {busy && <Loader2 className="size-4 animate-spin" />} {progress ?? "Publish version"}
         </button>
       </div>

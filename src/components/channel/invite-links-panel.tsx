@@ -116,7 +116,7 @@ export function InviteLinksPanel({
         <select
           value={target}
           onChange={(e) => setTarget(e.target.value)}
-          className="h-9 rounded-lg border border-border bg-surface px-2 text-sm text-fg"
+          className="h-11 sm:h-9 rounded-lg border border-border bg-surface px-2 text-sm text-fg"
         >
           {targets.map((t) => (
             <option key={t.value} value={t.value}>{t.label}</option>
@@ -131,13 +131,13 @@ export function InviteLinksPanel({
           max={500}
           value={maxUses}
           onChange={(e) => setMaxUses(Number(e.target.value))}
-          className="h-9 rounded-lg border border-border bg-surface px-2 text-sm text-fg"
+          className="h-11 sm:h-9 rounded-lg border border-border bg-surface px-2 text-sm text-fg"
         />
       </label>
       <button
         onClick={create}
         disabled={busy}
-        className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-accent-fg disabled:opacity-60"
+        className="inline-flex h-11 sm:h-9 items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-accent-fg disabled:opacity-60"
       >
         {busy && <Loader2 className="size-4 animate-spin" />} Generate link
       </button>
@@ -145,7 +145,7 @@ export function InviteLinksPanel({
         <div className="grid gap-2 rounded-lg bg-surface-2 p-2">
           <p className="break-all text-xs">{link}</p>
           <p className="text-[11px] text-muted">Shown once. Valid for 7 days or until max uses is reached.</p>
-          <button onClick={copy} className="inline-flex h-8 items-center justify-center gap-2 rounded-lg border border-border text-xs">
+          <button onClick={copy} className="inline-flex h-11 sm:h-9 items-center justify-center gap-2 rounded-lg border border-border text-xs">
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied ? "Copied" : "Copy link"}
           </button>
         </div>

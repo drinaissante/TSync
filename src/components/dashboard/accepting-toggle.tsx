@@ -46,7 +46,7 @@ export function AcceptingToggle({ profileId }: { profileId: string }) {
       aria-checked={on}
       onClick={() => mutation.mutate(!on)}
       disabled={mutation.isPending}
-      className="inline-flex h-10 items-center gap-3 rounded-full border border-border bg-surface px-4 text-sm disabled:opacity-60"
+      className="inline-flex h-11 sm:h-10 items-center gap-3 rounded-full border border-border bg-surface px-4 text-sm disabled:opacity-60"
     >
       <span className={`relative inline-flex h-5 w-9 rounded-full transition-colors ${on ? "bg-success" : "bg-border"}`}>
         <span className={`absolute top-0.5 size-4 rounded-full bg-surface transition-transform ${on ? "translate-x-4" : "translate-x-0.5"}`} />

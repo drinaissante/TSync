@@ -10,7 +10,7 @@ import { TIMETABLE_MAX_BYTES, TIMETABLE_MIME, type ScannedBlock } from "@/lib/ai
 import { applyTimetableAction, scanTimetableAction } from "@/app/(app)/schedule/scan-actions";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const inputCls = "h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
+const inputCls = "h-11 sm:h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
 
 type Stage = "idle" | "uploading" | "ready" | "scanning" | "review";
 
@@ -101,7 +101,7 @@ export function TimetableScanner({ userId }: { userId: string }) {
       </p>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2">
+        <label className="inline-flex h-11 sm:h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2">
           <Upload className="size-4" />
           <span>{file ? file.name : "Choose image or PDF"}</span>
           <input
@@ -115,7 +115,7 @@ export function TimetableScanner({ userId }: { userId: string }) {
         <button
           onClick={scan}
           disabled={!file || busy}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-50"
+          className="inline-flex h-11 sm:h-10 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-50"
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <ScanLine className="size-4" />}
           {stage === "uploading" ? "Uploading…" : stage === "scanning" ? "Scanning timetable…" : "Scan timetable"}
@@ -143,7 +143,7 @@ export function TimetableScanner({ userId }: { userId: string }) {
                 <button
                   onClick={() => setBlocks((prev) => prev.filter((_, idx) => idx !== i))}
                   aria-label="Remove block"
-                  className="grid size-9 place-items-center justify-self-end rounded-lg hover:bg-surface-2"
+                  className="grid size-11 sm:size-9 place-items-center justify-self-end rounded-lg hover:bg-surface-2"
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -153,7 +153,7 @@ export function TimetableScanner({ userId }: { userId: string }) {
 
           <button
             onClick={() => setBlocks((prev) => [...prev, { day_of_week: 1, start_time: "09:00", end_time: "10:00", label: "" }])}
-            className="inline-flex w-fit items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-xs"
+            className="inline-flex h-11 sm:h-9 w-fit items-center gap-2 rounded-lg border border-border px-3 text-xs"
           >
             <Plus className="size-3.5" /> Add block
           </button>
@@ -161,14 +161,14 @@ export function TimetableScanner({ userId }: { userId: string }) {
           <div className="flex flex-wrap justify-end gap-2">
             <button
               onClick={() => { setStage("ready"); setBlocks([]); }}
-              className="h-9 rounded-lg border border-border px-3 text-sm"
+              className="h-11 sm:h-9 rounded-lg border border-border px-3 text-sm"
             >
               Discard
             </button>
             <button
               onClick={apply}
               disabled={applying}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-60"
+              className="inline-flex h-11 sm:h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-60"
             >
               {applying && <Loader2 className="size-4 animate-spin" />} Save as busy time
             </button>

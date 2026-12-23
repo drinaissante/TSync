@@ -217,7 +217,7 @@ export function BookingPanel({ groups, profileId }: { groups: GroupOption[]; pro
                       key={t}
                       aria-pressed={active}
                       onClick={() => setSlot(t)}
-                      className={`h-9 rounded-lg border px-3 text-sm transition-colors ${active ? "border-accent bg-accent text-accent-fg" : "border-border hover:bg-surface-2"}`}
+                      className={`h-11 sm:h-9 rounded-lg border px-3 text-sm transition-colors ${active ? "border-accent bg-accent text-accent-fg" : "border-border hover:bg-surface-2"}`}
                     >
                       {label}
                     </button>
@@ -239,7 +239,7 @@ export function BookingPanel({ groups, profileId }: { groups: GroupOption[]; pro
               role="radio"
               aria-checked={mode === m}
               onClick={() => setMode(m)}
-              className={`rounded-md py-1.5 ${mode === m ? "bg-accent text-accent-fg" : ""}`}
+              className={`min-h-11 sm:min-h-0 rounded-md py-2.5 sm:py-1.5 ${mode === m ? "bg-accent text-accent-fg" : ""}`}
             >
               {m === "face_to_face" ? "Face-to-face" : "Online"}
             </button>

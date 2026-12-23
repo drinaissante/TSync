@@ -25,7 +25,7 @@ export default async function Home() {
     <div className="min-h-dvh flex flex-col">
       <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4">
         <span className="font-serif text-xl font-medium tracking-tight">TSync</span>
-        <Link href="/login" className="text-sm font-medium text-accent hover:underline underline-offset-4">
+        <Link href="/login" className="inline-flex h-11 items-center px-2 text-sm font-medium text-accent hover:underline underline-offset-4">
           Sign in
         </Link>
       </header>
@@ -33,7 +33,7 @@ export default async function Home() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-20">
         <section className="max-w-3xl">
           <p className="text-sm text-muted">Thesis consultation workspace</p>
-          <h1 className="mt-3 text-4xl sm:text-5xl font-medium tracking-tight text-balance">
+          <h1 className="mt-3 text-3xl sm:text-5xl font-medium tracking-tight text-balance">
             Keep every draft, review and consultation in one place.
           </h1>
           <p className="mt-4 max-w-2xl text-base text-muted">
@@ -82,6 +82,7 @@ function ChannelPreview() {
           <p className="text-xs text-muted">Thesis group channel</p>
           <p className="truncate text-sm font-medium">Adaptive Timetabling · Group 4</p>
         </div>
+
         <p className="hidden shrink-0 font-mono text-[11px] text-muted sm:block">Demo preview</p>
       </div>
 

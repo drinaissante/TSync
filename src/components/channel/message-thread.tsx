@@ -155,13 +155,13 @@ const Composer = memo(function Composer({ groupId, viewerId, viewerName }: { gro
           }
         }}
         placeholder="Message your group…"
-        className="max-h-32 min-h-10 flex-1 resize-none rounded-lg border border-border bg-bg p-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+        className="max-h-32 min-h-11 sm:min-h-10 flex-1 resize-none rounded-lg border border-border bg-bg p-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
       />
       <button
         type="submit"
         disabled={mutation.isPending || !text.trim()}
         aria-label="Send message"
-        className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg disabled:opacity-50"
+        className="grid size-11 sm:size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg disabled:opacity-50"
       >
         {mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
       </button>

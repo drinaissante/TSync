@@ -220,7 +220,7 @@ export function ThemePicker() {
 export function AppFooter() {
   return (
     <footer className="border-t border-border bg-surface mt-auto">
-      <div className="mx-auto max-w-6xl px-4 py-3 pb-24 md:pb-3 flex flex-col gap-1 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between">
+      <div className="mx-auto max-w-6xl px-4 py-3 pb-24 md:pb-3 flex flex-col gap-1 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>
           © <span suppressHydrationWarning>{new Date().getFullYear()}</span> TSync · <span className="font-mono">v{APP_VERSION}</span> ·{" "}
           <a href="/changelog" className="underline underline-offset-2 hover:text-fg">Changelog</a>

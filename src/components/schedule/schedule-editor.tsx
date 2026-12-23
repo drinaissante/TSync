@@ -67,7 +67,7 @@ export function ScheduleEditor({ userId, schedule }: { userId: string; schedule:
 }
 
 const cardCls = "grid gap-4 rounded-xl border border-border bg-surface p-4 sm:p-5";
-const inputCls = "h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
+const inputCls = "h-11 sm:h-10 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
 
 const SettingsCard = memo(function SettingsCard({
   userId,
@@ -175,7 +175,7 @@ const SettingsCard = memo(function SettingsCard({
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
             <span>{auto ? "Auto-detected from your browser." : "Set manually."}</span>
             {!auto && (
-              <button type="button" onClick={useBrowserZone} disabled={saving} className="text-accent underline underline-offset-2 disabled:opacity-60">
+              <button type="button" onClick={useBrowserZone} disabled={saving} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2 disabled:opacity-60 sm:min-h-0">
                 Use browser timezone
               </button>
             )}
@@ -194,7 +194,7 @@ const SettingsCard = memo(function SettingsCard({
         </label>
       </div>
       <div className="flex justify-end">
-        <button onClick={save} disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-60">
+        <button onClick={save} disabled={saving} className="inline-flex h-11 sm:h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-60">
           {saving && <Loader2 className="size-4 animate-spin" />} Save settings
         </button>
       </div>
@@ -299,7 +299,7 @@ const AvailabilityCard = memo(function AvailabilityCard({ userId, rows }: { user
               role="radio"
               aria-checked={kind === k}
               onClick={() => setKind(k)}
-              className={`rounded-md px-3 py-1.5 ${kind === k ? "bg-accent text-accent-fg" : ""}`}
+              className={`min-h-11 sm:min-h-0 rounded-md px-3 py-2.5 sm:py-1.5 ${kind === k ? "bg-accent text-accent-fg" : ""}`}
             >
               {k === "available" ? "Available" : "Busy"}
             </button>
@@ -321,7 +321,7 @@ const AvailabilityCard = memo(function AvailabilityCard({ userId, rows }: { user
           To
           <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className={inputCls} />
         </label>
-        <button onClick={add} disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-60">
+        <button onClick={add} disabled={saving} className="inline-flex h-11 sm:h-10 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg disabled:opacity-60">
           {saving ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Add
         </button>
         <input
@@ -351,7 +351,7 @@ const AvailabilityCard = memo(function AvailabilityCard({ userId, rows }: { user
                     {r.label && <span className="text-muted"> · {r.label}</span>}
                     {r.source === "ai" && <span className="ml-2 text-[11px] text-muted">(from timetable scan)</span>}
                   </div>
-                  <button onClick={() => remove(r.id)} aria-label="Remove block" className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-surface-2">
+                  <button onClick={() => remove(r.id)} aria-label="Remove block" className="grid size-11 sm:size-9 shrink-0 place-items-center rounded-lg hover:bg-surface-2">
                     <Trash2 className="size-4" />
                   </button>
                 </div>
@@ -420,7 +420,7 @@ const HostedList = memo(function HostedList({ userId, items }: { userId: string;
           <button
             onClick={() => cancel(b.id)}
             disabled={mutation.isPending && mutation.variables === b.id}
-            className="mt-1 w-fit rounded-lg border border-danger/40 px-3 py-1 text-xs font-medium text-danger disabled:opacity-60"
+            className="mt-1 inline-flex h-11 sm:h-9 w-fit items-center rounded-lg border border-danger/40 px-3 text-xs font-medium text-danger disabled:opacity-60"
           >
             Cancel
           </button>
